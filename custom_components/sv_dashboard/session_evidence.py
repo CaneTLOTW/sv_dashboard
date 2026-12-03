@@ -115,6 +115,8 @@ def session_evidence_v2(charge,zones,index):
     if original and any(original.get(k)!=charge.get(k) for k in ("start_time","end_time")):
         original=None
     observed=original or (charge if charge.get("quality")=="observed" and not charge.get("previous_trip_id") and not charge.get("next_trip_id") else {})
+    if not coords(observed.get("location")) and coords(charge.get("observed_location")):
+        observed={**observed,"location":charge["observed_location"],"location_source":charge.get("observed_location_source")}
     base["observed_location"]=session_evidence(observed,zones)["location"]
     base["parking_location"]=base["location"] if charge.get("previous_trip_id") and charge.get("next_trip_id") else session_evidence({},zones)["location"]
     base["window_kind"]="parking" if charge.get("previous_trip_id") and charge.get("next_trip_id") else "charge" if charge.get("quality")=="observed" else "unknown"
