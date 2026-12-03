@@ -36,7 +36,7 @@ from .entity_identity import (
     vehicle_vin,
 )
 from .state_contract import bounded_state_identifier
-from .session_evidence import session_evidence
+from .session_evidence import archived_observation_index, session_evidence_v2
 
 
 def _compact_curve_samples(samples: Any, limit: int = 24) -> list[dict[str, Any]]:
@@ -557,6 +557,7 @@ class SvServerChargeHistorySensor(SvMetricSensor):
         rows = []
         zones = [{"entity_id":s.entity_id, **{k:s.attributes.get(k) for k in ("latitude","longitude","radius")}}
                  for s in self.hass.states.async_all("zone")] if self.hass else []
+        observations=archived_observation_index(history.data.get("recorder_observed_charges_archive", [])) if history and status["server_history_ready"] else {}
         for charge in server_charges:
             if charge.get("quality") == "observed":
                 row = {
@@ -607,7 +608,7 @@ class SvServerChargeHistorySensor(SvMetricSensor):
             # deliberately bounded timeline only for observed sessions.
             if charge.get("quality") == "observed":
                 row["samples"] = _compact_curve_samples(charge.get("samples", []))
-            row["session_evidence"] = session_evidence(charge,zones)
+            row["session_evidence"] = session_evidence_v2(charge,zones,observations)
             rows.append(row)
         # The active charging timeline is package-owned live evidence and
         # does not depend on canonical server-history readiness. Expose it even
@@ -639,7 +640,7 @@ class SvServerChargeHistorySensor(SvMetricSensor):
         data.update(
             {
                 "count": len(rows),
-                "session_evidence_schema": 1,
+                "session_evidence_schema": 2,
                 "server_history_updated_at": history.data.get("last_sync") if history and status["server_history_ready"] else None,
                 "charges": rows,
                 "plug_connection_windows": getattr(history, "data", {}).get("confirmed_plug_windows", []) if status["server_history_ready"] else [],
