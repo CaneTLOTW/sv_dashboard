@@ -80,3 +80,45 @@ def session_evidence(charge,zones):
                         "observed_at":observed_at,"timestamp_kind":"ha_state_update" if observed_at else None,
                         "accuracy_m":accuracy if accuracy is not None and accuracy>=0 else None,
                         "zone_evaluation":"current_geofences","quality":"hint" if pos is not None else "unavailable"}}
+
+
+def archived_observation_index(rows):
+    """Exact source ID or exact interval key; ambiguous archive keys omitted."""
+    result={}
+    ambiguous=set()
+    for row in rows if isinstance(rows,list) else []:
+        if not isinstance(row,dict):
+            continue
+        keys=[]
+        if row.get("raw_live_id") is not None:
+            keys.append(("raw",str(row["raw_live_id"])))
+        if row.get("id") is not None:
+            keys.append(("id",str(row["id"])))
+        if row.get("start_time") and row.get("end_time"):
+            keys.append(("time",str(row["start_time"]),str(row["end_time"])))
+        for key in keys:
+            if key in result and result[key]!=row:
+                ambiguous.add(key)
+            result[key]=row
+    return {k:v for k,v in result.items() if k not in ambiguous}
+
+
+def session_evidence_v2(charge,zones,index):
+    base=session_evidence(charge,zones)
+    base["schema"]=2
+    raw=charge.get("raw_live_id")
+    original=index.get(("raw",str(raw))) if raw is not None else None
+    if original is None:
+        original=index.get(("id",str(charge.get("id"))))
+    if original is None and charge.get("start_time") and charge.get("end_time"):
+        original=index.get(("time",str(charge["start_time"]),str(charge["end_time"])))
+    if original and any(original.get(k)!=charge.get(k) for k in ("start_time","end_time")):
+        original=None
+    observed=original or (charge if charge.get("quality")=="observed" and not charge.get("previous_trip_id") and not charge.get("next_trip_id") else {})
+    base["observed_location"]=session_evidence(observed,zones)["location"]
+    base["parking_location"]=base["location"] if charge.get("previous_trip_id") and charge.get("next_trip_id") else session_evidence({},zones)["location"]
+    base["window_kind"]="parking" if charge.get("previous_trip_id") and charge.get("next_trip_id") else "charge" if charge.get("quality")=="observed" else "unknown"
+    base["observed_archive_match"]=bool(original)
+    if base["start_mileage_km"] is None:
+        base["start_mileage_km"]=session_evidence(observed,zones)["start_mileage_km"]
+    return base
