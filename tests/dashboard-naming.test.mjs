@@ -52,11 +52,10 @@ test("actual dashboard path is published for frontend navigation", () => {
   assert.match(dashboardSource, /return await _async_matching_strategy_url_path/);
 });
 
-test("dashboard display name remains a per-entry option and current resource version", () => {
+test("dashboard display name remains a per-entry option", () => {
   assert.match(configFlowSource, /OPTION_DASHBOARD_NAME/);
   assert.match(configFlowSource, /normalized\[OPTION_DASHBOARD_NAME\]/);
   assert.match(constSource, /OPTION_DASHBOARD_NAME = "dashboard_name"/);
-  assert.match(constSource, /FRONTEND_VERSION = "0\.7\.3-beta\.25"/);
 });
 
 

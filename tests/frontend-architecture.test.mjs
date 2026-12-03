@@ -25,10 +25,12 @@ const diagnosticsBackend = read("vehicle_diagnostics.py");
 
 test("Home Assistant registers one SV frontend resource", () => {
   assert.match(constants, /FRONTEND_URL = "\/sv_dashboard\/frontend\.js"/);
-  assert.match(constants, /FRONTEND_VERSION = "0\.7\.3-beta\.25"/);
-  assert.equal(manifest.version, "0.7.3-beta.25");
+  const resourceVersion = constants.match(/^FRONTEND_VERSION = "([^"]+)"$/m);
+  assert.ok(resourceVersion, "FRONTEND_VERSION must be set");
+  assert.equal(resourceVersion[1], manifest.version);
+  assert.match(init, /expected_url = f"\{resource_url\}\?v=\{FRONTEND_VERSION\}"/);
   assert.match(constants, /FRONTEND_RESOURCE_URLS = \(FRONTEND_URL,\)/);
-  // Refresh modules importing the changed i18n catalog and updated history/Hero code.
+  // The unchanged browser modules retain their beta.25 cache keys.
   assert.match(frontend, /import\("\.\/vehicle-overview-card\.js\?v=0\.7\.3-beta\.25"\)/);
   assert.match(frontend, /import\("\.\/gps-history-card\.js\?v=0\.7\.3-beta\.25"\)/);
   assert.match(frontend, /import\("\.\/charge-history-card\.js\?v=0\.7\.3-beta\.25"\)/);
