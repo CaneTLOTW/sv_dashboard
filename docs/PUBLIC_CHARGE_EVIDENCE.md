@@ -38,3 +38,27 @@ not a new release. Run standalone tests plus SV suite and compatibility review;
 version/release and production deployment require the separate SV release
 workflow and operator approval. Do not copy beta.25 code over an older live SV
 installation as part of a SLEIPNIR-only deployment.
+
+
+## v2 / 0.7.3-beta.26 — observed vs parking evidence
+
+The additive v2 contract keeps the legacy location field for compatibility and
+adds observed_location, parking_location, observed_archive_match and
+window_kind (charge / parking / unknown). The SV integration itself looks up
+retained original observations by unique source ID or exact interval;
+mismatching intervals do not qualify. Canonical enrichment retains original
+observed location separately from reconstructed parking location, including
+when the latter is absent. Existing source archives are not rewritten to
+manufacture missing positions. No coordinates in the new session evidence.
+Missing or undated location evidence remains a hint. Historical HA state
+timestamps are not asserted as GNSS fix timestamps. SLEIPNIR uses only public
+entity attributes, never accesses private SV Stores.
+
+Beta.26 is a pinned installation candidate based on beta.25, not a published
+release. Upgrade from installed beta.23 requires full SV migration/release
+checks, backup and regression suite, including existing history archive,
+recovery, recorder and frontend checks. Check retained observed count,
+raw samples and original historical position coverage before and after;
+do not reset archives or force vehicle polling. Report aggregate coverage
+only. Operator authorized joint gated installation with SLEIPNIR 0.1.5;
+no automatic merge or public release.
