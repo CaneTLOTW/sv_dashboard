@@ -36,5 +36,23 @@ class SessionEvidenceTests(unittest.TestCase):
         self.assertEqual(ev["location"]["quality"],"unavailable")
         self.assertEqual(ev["location"]["zone_entity_ids"],[])
 
+    def test_archive_location_survives_parking_reconstruction(self):
+        old={"id":"charge-1","raw_live_id":"r1","start_time":"a","end_time":"b",
+             "quality":"observed","location":{"geometry":{"coordinates":[10,50]}},"location_source":"live_tracker"}
+        row={**old,"location":None,"previous_trip_id":"p","next_trip_id":"n"}
+        zones=[dict(entity_id="zone.home",latitude=50,longitude=10,radius=30)]
+        ev=m.session_evidence_v2(row,zones,m.archived_observation_index([old]))
+        self.assertEqual(ev["observed_location"]["zone_entity_ids"],["zone.home"])
+        self.assertEqual(ev["parking_location"]["quality"],"unavailable")
+        self.assertEqual(ev["window_kind"],"parking")
+        self.assertTrue(ev["observed_archive_match"])
+        self.assertNotIn("coordinates",str(ev))
+    def test_mismatched_archive_interval_not_borrowed(self):
+        old={"id":"a","start_time":"a","end_time":"b","location":{"coordinates":[10,50]}}
+        row={"id":"a","start_time":"a","end_time":"c","previous_trip_id":"p","next_trip_id":"n"}
+        ev=m.session_evidence_v2(row,[],m.archived_observation_index([old]))
+        self.assertFalse(ev["observed_archive_match"])
+        self.assertEqual(ev["observed_location"]["quality"],"unavailable")
+
 if __name__=="__main__":
     unittest.main()
