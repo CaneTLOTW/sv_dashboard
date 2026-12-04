@@ -563,6 +563,10 @@ def merge_charges(
                 "next_trip_id": window.get("next_trip_id"),
                 "location": window.get("location"),
                 "location_source": window.get("location_source"),
+                "observed_location": observed.get("observed_location") or observed.get("location"),
+                "observed_location_source": observed.get("observed_location_source") or observed.get("location_source"),
+                "parking_location": window.get("location"),
+                "parking_location_source": window.get("location_source"),
                 "match_metadata": {
                     "time_overlap_ratio": round(1 - score[0], 3),
                     "start_mileage_delta_km": (

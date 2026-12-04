@@ -90,17 +90,17 @@ installTransparentMapMarkerCompatibility();
  * no longer produce a false missing-dependency page during the first reload.
  */
 const packageModules = Promise.allSettled([
-  import("./trip-history-card.js?v=0.7.3-beta.25"),
-  import("./monthly-statistics-card.js?v=0.7.3-beta.25"),
-  import("./range-calculator-card.js?v=0.7.3-beta.25"),
-  import("./departure-planning-card.js?v=0.7.3-beta.25"),
-  import("./charge-history-card.js?v=0.7.3-beta.25"),
-  import("./gps-history-card.js?v=0.7.3-beta.25"),
-  import("./vehicle-overview-card.js?v=0.7.3-beta.25"),
-  import("./dual-energy-overview-card.js?v=0.7.3-beta.25"),
-  import("./fuel-history-card.js?v=0.7.3-beta.25"),
-  import("./vehicle-audit-card.js?v=0.7.3-beta.25"),
-  import("./vehicle-diagnostics-card.js?v=0.7.3-beta.25"),
+  import("./trip-history-card.js?v=0.7.3-beta.27"),
+  import("./monthly-statistics-card.js?v=0.7.3-beta.27"),
+  import("./range-calculator-card.js?v=0.7.3-beta.27"),
+  import("./departure-planning-card.js?v=0.7.3-beta.27"),
+  import("./charge-history-card.js?v=0.7.3-beta.27"),
+  import("./gps-history-card.js?v=0.7.3-beta.27"),
+  import("./vehicle-overview-card.js?v=0.7.3-beta.27"),
+  import("./dual-energy-overview-card.js?v=0.7.3-beta.27"),
+  import("./fuel-history-card.js?v=0.7.3-beta.27"),
+  import("./vehicle-audit-card.js?v=0.7.3-beta.27"),
+  import("./vehicle-diagnostics-card.js?v=0.7.3-beta.27"),
 ]);
 
 /*
@@ -142,4 +142,4 @@ window.__svDashboardPackageReadiness = Promise.race([
   }),
 ]).finally(() => clearTimeout(packageTimer));
 
-await import("./sv_dashboard.js?v=0.7.3-beta.25");
+await import("./sv_dashboard.js?v=0.7.3-beta.27");

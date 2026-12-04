@@ -1586,7 +1586,14 @@ class VehicleMetricsManager:
             longitude = float(attributes.get("longitude"))
         except (TypeError, ValueError):
             return None
-        return {"geometry": {"coordinates": [longitude, latitude]}}
+        if state is None or state.state in ("unknown","unavailable") or not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+            return None
+        # The HA update timestamp is NOT a GNSS fix timestamp. Persist the
+        # provenance explicitly so consumers can evaluate freshness.
+        return {"geometry": {"coordinates": [longitude, latitude]},
+                "observed_at": state.last_updated.isoformat(),
+                "timestamp_kind": "ha_state_update",
+                "accuracy_m": self._as_float(attributes.get("gps_accuracy"))}
 
     def _is_on(self, mapping_key: str) -> bool:
         entity_id = self.mapping.get(mapping_key)

@@ -1,6 +1,9 @@
 import { LitElement, html, css, nothing } from "./vendor-lit.js?v=0.6.0-beta.7";
-import { buildChargeCurve, buildChargeSessions, buildLocalChargeSessions, chargeSessionId, findChargeSession, groupPluggedChargeSessions, mergeChargeSessionEvidence, mergeChargeSessions, samePhysicalChargeSession, storedSocHistoryStates } from "./charge-history-core.js?v=0.7.3-beta.25";
-import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.25";
+import { buildChargeCurve, buildChargeSessions, buildLocalChargeSessions, chargeSessionId, findChargeSession, groupPluggedChargeSessions, mergeChargeSessionEvidence, mergeChargeSessions, samePhysicalChargeSession, storedSocHistoryStates } from "./charge-history-core.js?v=0.7.3-beta.27";
+import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.27";
+
+import { HistoryBrowser, historyBrowserStyles } from "./history-browser.js?v=0.7.3-beta.27";
+import { boundedHistorySelection } from "./history-scope.js?v=0.7.3-beta.27";
 
 const SELECTION_QUERY_PARAM = "sv_charge";
 
@@ -116,7 +119,7 @@ class CodexStellantisChargeHistoryCardV1 extends LitElement {
         _error: { state: true },
     };
 
-    static styles = css`
+    static styles = [historyBrowserStyles, css`
         .table-wrap {
             max-height: min(360px, 48vh);
             overflow-y: auto;
@@ -150,7 +153,7 @@ class CodexStellantisChargeHistoryCardV1 extends LitElement {
         .segment-row button { margin: 0; }
         .detail-hint { display: block; margin-top: 8px; color: var(--secondary-text-color); }
         button { margin-top: 9px; padding: 7px 10px; border: 0; border-radius: 8px; color: var(--text-primary-color); background: var(--primary-color); font: inherit; cursor: pointer; }
-    `;
+    `];
 
     setConfig(config) {
         if (!config.charging_entity || !config.soc_entity) {
@@ -163,6 +166,10 @@ class CodexStellantisChargeHistoryCardV1 extends LitElement {
             fallback_capacity_kwh: null,
             ...config,
         };
+        this._historyBrowser?.close();
+        if (this._historyBrowser) this.removeController?.(this._historyBrowser);
+        this._historyInput = [];
+        this._historyBrowser = config.history_browser ? new HistoryBrowser(this, () => this._setHistorySessions(this._historyInput)) : null;
         if (this._hass) {
             this._lastUpdated = undefined;
             this._loadHistory();
@@ -201,21 +208,33 @@ class CodexStellantisChargeHistoryCardV1 extends LitElement {
         return response?.[entityId] ?? [];
     }
 
+    _setHistorySessions(sessions) {
+        this._historyInput = sessions;
+        this._sessions = this._historyBrowser
+            ? this._historyBrowser.replace(sessions, session => session.start)
+            : sessions.slice(0, Number(this._config.max_sessions));
+    }
+
+    _onHistoryScroll(event) {
+        if (this._historyBrowser?.nearEnd(event)) this._sessions = this._historyBrowser.loadMore();
+    }
+
     async _loadHistory() {
         if (!this._hass || !this._config || this._loading) return;
         this._loading = true;
         this._error = null;
         try {
             const serverState = this._config.server_entity ? this._hass.states[this._config.server_entity] : null;
-            const serverCharges = serverState?.attributes?.server_history_ready
-                ? serverState.attributes.charges
-                : null;
+            const ready = serverState?.attributes?.server_history_ready;
+            const archived = serverState?.attributes?.archive_charges;
+            const useArchive = Boolean(this._historyBrowser && !ready && Array.isArray(archived) && archived.length);
+            const serverCharges = ready ? serverState.attributes.charges : useArchive ? archived : null;
+            if (this._historyBrowser) this._historyBrowser.source = ready ? null : useArchive ? "archive" : "recorder";
             if (Array.isArray(serverCharges)) {
-                this._sessions = groupPluggedChargeSessions(
+                this._setHistorySessions(groupPluggedChargeSessions(
                     serverCharges.map((charge) => deriveServerChargeDisplay(charge, this._config.fallback_capacity_kwh)),
-                    serverState.attributes.plug_connection_windows || [],
-                ).reverse()
-                    .slice(0, Number(this._config.max_sessions));
+                    (useArchive ? serverState.attributes.archive_plug_connection_windows : serverState.attributes.plug_connection_windows) || [],
+                ).reverse());
                 return;
             }
             const entityIds = this._entityIds();
@@ -239,8 +258,7 @@ class CodexStellantisChargeHistoryCardV1 extends LitElement {
             const localSessions = buildLocalChargeSessions(
                 this._statesFor(response, entityIds, this._config.result_entity)
             );
-            this._sessions = mergeChargeSessions(sessions, localSessions)
-                .slice(0, Number(this._config.max_sessions));
+            this._setHistorySessions(mergeChargeSessions(sessions, localSessions));
         } catch (error) {
             this._sessions = [];
             this._error = error?.message ?? String(error);
@@ -366,15 +384,17 @@ class CodexStellantisChargeHistoryCardV1 extends LitElement {
         const text = this._text();
         const sessions = this._sessions ?? [];
         return html`
-            <ha-card .header=${this._config.title || text.title}>
+            <ha-card .header=${this._historyBrowser ? "" : (this._config.title || text.title)}>
+                ${this._historyBrowser ? this._historyBrowser.header(this._config.title || text.title) : nothing}
                 <div class="card-content">
+                    ${this._historyBrowser ? this._historyBrowser.note() : nothing}
                     ${this._loading && sessions.length === 0 ? html`<span class="muted">${text.loading}</span>` : nothing}
                     ${this._error ? html`<span class="error">${text.error} ${this._error}</span>` : nothing}
                     ${!this._loading && !this._error && sessions.length === 0
                         ? html`<span class="muted">${text.empty}</span>`
                         : nothing}
                     ${sessions.length ? html`
-                        <div class="table-wrap">
+                        <div class="table-wrap" tabindex="0" @scroll=${event => this._onHistoryScroll(event)}>
                             <table class="charge-table">
                                 <thead><tr><th>${text.start}</th><th>${text.duration}</th><th>${text.energy}</th><th>${text.average}</th><th>${text.maximum}</th><th>${text.type}</th></tr></thead>
                                 <tbody>${sessions.map((session) => {
@@ -391,6 +411,7 @@ class CodexStellantisChargeHistoryCardV1 extends LitElement {
                                 </tr>${expanded ? html`<tr class="charge-details"><td colspan="6">${this._detail(session)}</td></tr>` : nothing}`;
                                 })}</tbody>
                             </table>
+                            ${this._historyBrowser ? this._historyBrowser.footer() : nothing}
                         </div>
                         <span class="hint">${text.hint}</span>
                     ` : nothing}
@@ -725,7 +746,8 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
         const session = activeChargeSession(active, this._config?.fallback_capacity_kwh);
         if (!session) return;
         const others = (this._sessions || []).filter((row) => row.id !== session.id);
-        this._sessions = [session, ...others].slice(0, Number(this._config.max_sessions));
+        const all = [session, ...others];
+        this._sessions = boundedHistorySelection(all, this._config.max_sessions, findChargeSession(all, this._requestedSelection() || this._selectedId));
         this._applyStoredSelection();
     }
 
@@ -783,6 +805,21 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
         this._loading = true;
         this._error = null;
         try {
+            // Resolve an archived historical curve even after Recorder purge.
+            const archivedState = this._config.server_entity ? this._hass.states[this._config.server_entity] : null;
+            const archivedRows = archivedState?.attributes?.server_history_ready
+                ? archivedState.attributes.charges : archivedState?.attributes?.archive_charges;
+            const archivedSessions = (Array.isArray(archivedRows) ? archivedRows : [])
+                .filter(row => row.quality === "observed" && row.start_time && row.end_time)
+                .map(row => deriveServerChargeDisplay(row, this._config.fallback_capacity_kwh))
+                .sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+            const deepLink = findChargeSession(archivedSessions, this._requestedSelection());
+            if (deepLink && Array.isArray(deepLink.samples) && deepLink.samples.length >= 2 && !this._config.include_active) {
+                this._history = { soc: [], modes: [] };
+                this._sessions = boundedHistorySelection(archivedSessions, this._config.max_sessions, deepLink);
+                this._applyStoredSelection();
+                return;
+            }
             const entityIds = this._entityIds();
             const response = await this._hass.callWS({
                 type: "history/history_during_period",
@@ -818,7 +855,7 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
             const serverState = this._config.server_entity ? this._hass.states[this._config.server_entity] : null;
             const serverCharges = serverState?.attributes?.server_history_ready
                 ? serverState.attributes.charges
-                : [];
+                : serverState?.attributes?.archive_charges || [];
             for (const rawCharge of Array.isArray(serverCharges) ? serverCharges : []) {
                 if (rawCharge?.quality !== "observed") continue;
                 const serverSession = deriveServerChargeDisplay(rawCharge, this._config.fallback_capacity_kwh);
@@ -848,7 +885,8 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
             }
             mergedSessions.sort((left, right) => Date.parse(right.start) - Date.parse(left.start));
             this._history = history;
-            this._sessions = mergedSessions.slice(0, Number(this._config.max_sessions));
+            const requested = findChargeSession(mergedSessions, this._requestedSelection() || this._selectedId);
+            this._sessions = boundedHistorySelection(mergedSessions, this._config.max_sessions, requested);
             this._applyStoredSelection();
         } catch (error) {
             this._sessions = [];

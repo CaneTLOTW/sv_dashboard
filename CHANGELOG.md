@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3-beta.27 — compact history browser
+
+- Shared unobtrusive history menu for trip/charge overview cards: latest 30, 90, 180 entries, current year or inclusive custom dates, incremental scrolling in blocks of 30, fixed card height, preserved load depth and older curve deep links. Archived snapshots remain visibly separate from ready server history. No raw-data migration or upstream polling. Existing public charge evidence v2 source retained. Transport pagination is not part of this candidate.
+
 ## 0.7.3-beta.25 — immutable vehicle evidence journal
 
 - Independent SQLite journal of selected mapped upstream sensor and button observations with original value, units and available timestamps; Recorder seed and hourly catch-up, local state event capture and minute flush. No interpolation or new upstream requests. Preserve local trip/charge/refuel revisions, charge samples, departure result/preparation and wake-up/notification history separately from bounded operational stores. Existing canonical calculations and scheduler behavior retained. Offline evidence recovery from verified same-vehicle Store snapshots.

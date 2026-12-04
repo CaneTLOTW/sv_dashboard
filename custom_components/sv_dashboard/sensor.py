@@ -36,6 +36,7 @@ from .entity_identity import (
     vehicle_vin,
 )
 from .state_contract import bounded_state_identifier
+from .session_evidence import archived_observation_index, session_evidence_v2
 
 
 def _compact_curve_samples(samples: Any, limit: int = 24) -> list[dict[str, Any]]:
@@ -454,6 +455,9 @@ class SvServerTripHistorySensor(SvMetricSensor):
         history, status = _ready_server_history(self.metrics)
         server_trips = history.data.get("trips", []) if status["server_history_ready"] else []
         rows = [_packed_trip_row(trip) for trip in server_trips]
+        # Separate archived snapshot: do not advertise stale data as live-ready.
+        archived_trips = history.data.get("trips", []) if history and not status["server_history_ready"] else []
+        archived_zero = [trip for trip in history.data.get("canonical_trips", []) if trip.get("distance_km") == 0] if history and not status["server_history_ready"] else []
         raw_count = len(history.data.get("server_trips_raw", [])) if status["server_history_ready"] else 0
         zero_rows = []
         if status["server_history_ready"]:
@@ -471,6 +475,8 @@ class SvServerTripHistorySensor(SvMetricSensor):
                 "trip_columns": _TRIP_ATTRIBUTE_COLUMNS,
                 "trip_rows": rows,
                 "zero_trip_rows": zero_rows,
+                "archive_trip_rows": [_packed_trip_row(trip) for trip in archived_trips],
+                "archive_zero_trip_rows": [_packed_trip_row(trip) for trip in archived_zero],
                 "monthly_consumption": history.data.get("monthly_consumption", []) if status["server_history_ready"] else [],
                 "range_calibration": history.data.get("range_calibration", {}) if status["server_history_ready"] else {},
                 "source": status["server_history_source"],
@@ -553,8 +559,12 @@ class SvServerChargeHistorySensor(SvMetricSensor):
         data = super().extra_state_attributes
         history, status = _ready_server_history(self.metrics)
         server_charges = history.data.get("charges", []) if status["server_history_ready"] else []
+        archived_charges = history.data.get("charges", []) if history and not status["server_history_ready"] else []
         rows = []
-        for charge in server_charges:
+        zones = [{"entity_id":s.entity_id, **{k:s.attributes.get(k) for k in ("latitude","longitude","radius")}}
+                 for s in self.hass.states.async_all("zone")] if self.hass else []
+        observations=archived_observation_index(history.data.get("recorder_observed_charges_archive", [])) if history and status["server_history_ready"] else {}
+        for charge in (server_charges if status["server_history_ready"] else archived_charges):
             if charge.get("quality") == "observed":
                 row = {
                     key: charge.get(key)
@@ -604,6 +614,8 @@ class SvServerChargeHistorySensor(SvMetricSensor):
             # deliberately bounded timeline only for observed sessions.
             if charge.get("quality") == "observed":
                 row["samples"] = _compact_curve_samples(charge.get("samples", []))
+            if status["server_history_ready"]:
+                row["session_evidence"] = session_evidence_v2(charge,zones,observations)
             rows.append(row)
         # The active charging timeline is package-owned live evidence and
         # does not depend on canonical server-history readiness. Expose it even
@@ -634,8 +646,12 @@ class SvServerChargeHistorySensor(SvMetricSensor):
         )
         data.update(
             {
-                "count": len(rows),
-                "charges": rows,
+                "count": len(rows) if status["server_history_ready"] else 0,
+                "session_evidence_schema": 2,
+                "server_history_updated_at": history.data.get("last_sync") if history and status["server_history_ready"] else None,
+                "charges": rows if status["server_history_ready"] else [],
+                "archive_charges": rows if not status["server_history_ready"] else [],
+                "archive_plug_connection_windows": history.data.get("confirmed_plug_windows", []) if history and not status["server_history_ready"] else [],
                 "plug_connection_windows": getattr(history, "data", {}).get("confirmed_plug_windows", []) if status["server_history_ready"] else [],
                 "active_charge": active_payload,
                 "archive_observed_count": archive.get("observed_charge_count", 0),
