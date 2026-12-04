@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing } from "./vendor-lit.js?v=0.6.0-beta.7";
 import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.25";
 import { insertOdometerGapRows, semanticTripTime, tripFilterTime } from "./trip-gap-core.js?v=0.7.3-beta.25";
+import { HistoryBrowser, historyBrowserStyles } from "./history-browser.js?v=0.7.3-beta.27";
 
 /**
  * Standalone Lovelace card for the historic Stellantis "last trip" sensor.
@@ -22,7 +23,7 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
         _onlyConsumption: { state: true },
     };
 
-    static styles = css`
+    static styles = [historyBrowserStyles, css`
         .table-scroll {
             max-height: min(360px, 48vh);
             overflow-y: auto;
@@ -58,7 +59,7 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
         .table-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
         .table-footer button { border: 1px solid var(--divider-color); border-radius: 7px; padding: 6px 12px; color: var(--primary-text-color); background: var(--secondary-background-color); font: inherit; cursor: pointer; }
         .table-footer button:hover, .table-footer button:focus { border-color: var(--primary-color); color: var(--primary-color); }
-    `;
+    `];
 
     setConfig(config) {
         if (!config.entity) {
@@ -69,7 +70,11 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
         this._allTrips = [];
         this._visibleTripCount = 0;
         this._compactFilters = Boolean(config.compact_filters);
-        this._filterDays = Number(config.filter_days ?? (this._compactFilters ? 30 : 0));
+        this._historyBrowser?.close();
+        if (this._historyBrowser) this.removeController?.(this._historyBrowser);
+        this._historyInput = [];
+        this._historyBrowser = config.history_browser ? new HistoryBrowser(this, () => this._setAllTrips(this._historyInput)) : null;
+        this._filterDays = this._historyBrowser ? 0 : Number(config.filter_days ?? (this._compactFilters ? 30 : 0));
         this._showZeroEvents = this._compactFilters ? false : Boolean(config.show_zero_events);
         this._hideShortTrips = this._compactFilters ? true : Boolean(config.hide_short_trips);
         this._onlyConsumption = this._compactFilters ? false : Boolean(config.only_consumption);
@@ -124,8 +129,12 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
         try {
             const serverState = this._config.server_entity ? this._hass.states[this._config.server_entity] : null;
             const tripColumns = serverState?.attributes?.trip_columns;
-            const packedTrips = serverState?.attributes?.trip_rows;
-            const serverTrips = serverState?.attributes?.server_history_ready
+            const ready = serverState?.attributes?.server_history_ready;
+            const archiveRows = serverState?.attributes?.archive_trip_rows;
+            const useArchive = Boolean(this._historyBrowser && !ready && Array.isArray(archiveRows) && archiveRows.length);
+            const packedTrips = useArchive ? archiveRows : serverState?.attributes?.trip_rows;
+            if (this._historyBrowser) this._historyBrowser.source = ready ? null : useArchive ? "archive" : "recorder";
+            const serverTrips = (serverState?.attributes?.server_history_ready || useArchive)
                 ? (Array.isArray(packedTrips) && Array.isArray(tripColumns)
                     ? packedTrips.map((values) => Object.fromEntries(
                         tripColumns.map((column, index) => [column, values[index]])
@@ -133,7 +142,7 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
                     : serverState.attributes.trips)
                 : null;
             if (Array.isArray(serverTrips)) {
-                const packedZero = serverState.attributes.zero_trip_rows;
+                const packedZero = useArchive ? serverState.attributes.archive_zero_trip_rows : serverState.attributes.zero_trip_rows;
                 const zeroEvents = Array.isArray(packedZero) && Array.isArray(tripColumns)
                     ? packedZero.map((values) => ({
                         ...Object.fromEntries(tripColumns.map((column, index) => [column, values[index]])),
@@ -310,20 +319,40 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
     }
 
     _setAllTrips(trips) {
+        if (this._historyBrowser) {
+            this._historyInput = trips;
+            const eligible = trips.filter(trip => {
+                const distance = Number.parseFloat(String(trip.state).replace(",", "."));
+                return (this._showZeroEvents || distance !== 0) && (!this._hideShortTrips || !(distance > 0 && distance <= 1));
+            });
+            this._trips = this._historyBrowser.replace(eligible, trip => trip._sortTime || tripFilterTime(trip));
+            this._allTrips = this._historyBrowser.filtered;
+            this._visibleTripCount = this._historyBrowser.visible;
+            return;
+        }
         const maxTrips = Number(this._config.max_trips);
         this._allTrips = Number.isFinite(maxTrips) && maxTrips > 0 ? trips.slice(0, maxTrips) : trips;
         const initial = Number(this._config.initial_visible_trips ?? (this._expandedWindow ? 100 : this._allTrips.length));
-        this._visibleTripCount = Math.min(this._allTrips.length, Number.isFinite(initial) && initial > 0 ? initial : this._allTrips.length);
+        this._visibleTripCount = Math.min(this._allTrips.length, Math.max(this._visibleTripCount || 0, Number.isFinite(initial) && initial > 0 ? initial : this._allTrips.length));
         this._trips = this._allTrips.slice(0, this._visibleTripCount);
     }
 
     _loadMoreTrips() {
+        if (this._historyBrowser) {
+            this._trips = this._historyBrowser.loadMore();
+            this._visibleTripCount = this._historyBrowser.visible;
+            return;
+        }
         if (!this._allTrips?.length || this._visibleTripCount >= this._allTrips.length) return;
         this._visibleTripCount = Math.min(this._visibleTripCount + 100, this._allTrips.length);
         this._trips = this._allTrips.slice(0, this._visibleTripCount);
     }
 
     _onTableScroll(event) {
+        if (this._historyBrowser) {
+            if (this._historyBrowser.nearEnd(event)) this._loadMoreTrips();
+            return;
+        }
         if (!this._expandedWindow) return;
         const element = event.currentTarget;
         if (element.scrollTop + element.clientHeight >= element.scrollHeight - 120) this._loadMoreTrips();
@@ -356,6 +385,7 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
 
     _changeFilter(name, event) {
         this[name] = event.target.type === "checkbox" ? event.target.checked : Number(event.target.value);
+        this._visibleTripCount = 0;
         this._loadHistory();
     }
 
@@ -464,9 +494,10 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
         const hasFuel = trips.some((trip) => trip.attributes?.fuel_consumption_l_100km !== undefined && trip.attributes?.fuel_consumption_l_100km !== null);
         const columnCount = hybridLayout ? 6 : 4 + (hasEnergy ? 2 : 0) + (hasFuel ? 1 : 0) + (hasMaxSpeed ? 1 : 0);
         return html`
-            <ha-card .header=${this._config.title || text.title}>
+            <ha-card .header=${this._historyBrowser ? "" : (this._config.title || text.title)}>
+                ${this._historyBrowser ? this._historyBrowser.header(this._config.title || text.title) : nothing}
                 <div class="card-content">
-                    ${this._config.server_entity ? (this._compactFilters ? html`
+                    ${this._historyBrowser ? this._historyBrowser.note(this._compactFilters ? this._historyBrowser.text.hiddenTrips : "") : this._config.server_entity ? (this._compactFilters ? html`
                         <div class="filter-note">${text.compactFilterNote}</div>
                     ` : html`<div class="filters">
                         <label>${text.period}
@@ -526,8 +557,9 @@ class CodexStellantisTripHistoryCardV4 extends LitElement {
                                 </td>
                             </tr>` : nothing}`;
                             })}</tbody></table>
+                            ${this._historyBrowser ? this._historyBrowser.footer() : nothing}
                         </div>
-                        ${hasMoreTrips ? html`<div class="table-footer"><span>${text.visibleTrips.replace("{visible}", String(trips.length)).replace("{total}", String(this._allTrips.length))}</span><button type="button" @click=${() => this._loadMoreTrips()}>${text.loadMore}</button></div>` : nothing}` : nothing}
+                        ${!this._historyBrowser && hasMoreTrips ? html`<div class="table-footer"><span>${text.visibleTrips.replace("{visible}", String(trips.length)).replace("{total}", String(this._allTrips.length))}</span><button type="button" @click=${() => this._loadMoreTrips()}>${text.loadMore}</button></div>` : nothing}` : nothing}
                 </div>
             </ha-card>
         `;
