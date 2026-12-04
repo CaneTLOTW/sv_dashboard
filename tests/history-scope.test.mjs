@@ -10,3 +10,16 @@ test("deep linked curve remains accessible beyond recent limit without duplicate
 
 import { FRONTEND_TEXT } from "../custom_components/sv_dashboard/static/i18n.js";
 test("history menu localized in all 18 languages",()=>{const catalog=FRONTEND_TEXT.historyBrowser;assert.equal(Object.keys(catalog).length,18);for(const labels of Object.values(catalog)){assert.deepEqual(Object.keys(labels),Object.keys(catalog.en));for(const key of Object.keys(labels)){assert.ok(labels[key].trim());assert.deepEqual([...labels[key].matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...catalog.en[key].matchAll(/\{\w+\}/g)].map(m=>m[0]).sort());}}});
+
+import fs from "node:fs";
+test("generated compact cards use shared scope after canonical grouping",()=>{
+    const read=name=>fs.readFileSync(new URL("../custom_components/sv_dashboard/static/"+name,import.meta.url),"utf8");
+    assert.equal((read("sv_dashboard.js").match(/history_browser: true/g)||[]).length,2);
+    assert.match(read("trip-history-card.js"),/insertOdometerGapRows\(serverTrips\)/);
+    assert.match(read("charge-history-card.js"),/this\._setHistorySessions\(groupPluggedChargeSessions\(/);
+    assert.match(read("charge-history-card.js"),/archive_charges/);
+    const sensor=fs.readFileSync(new URL("../custom_components/sv_dashboard/sensor.py",import.meta.url),"utf8");
+    assert.match(sensor,/"archive_trip_rows":/);
+    assert.match(sensor,/"archive_charges": rows if not status\["server_history_ready"\] else \[\]/);
+    assert.match(sensor,/"charges": rows if status\["server_history_ready"\] else \[\]/);
+});
