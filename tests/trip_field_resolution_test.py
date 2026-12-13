@@ -128,6 +128,7 @@ def _set_local_pair(local, evidence_field, legacy_start, legacy_end, values):
 
 def _rebuild(raw, local=None, capacity=40, capacity_source="fixture_capacity"):
     manager = object.__new__(MODULE.ServerHistoryManager)
+    manager._operator_trip_recoveries = []
     manager.data = {
         "server_trips_raw": [deepcopy(raw)],
         "recorder_observed_charges_archive": [],

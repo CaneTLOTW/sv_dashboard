@@ -21,6 +21,7 @@ remote_control_available connectivity availability refresh_interval last_charge 
 last_update last_updated last_vehicle_update remote_commands wakeup manual_wakeup
 """.split())
 ATTRIBUTES = frozenset(("unit_of_measurement", "Last updated", "Zuletzt aktualisiert", "last_updated", "updatedAt", "updated_at", "createdAt", "created_at", "source_timestamp", "source_time"))
+TRIP_RECOVERY_KIND = "operator_local_trip_recovery"
 
 
 def signal_mapping(mapping):
@@ -147,5 +148,33 @@ def read_cursor(path):
     try:
         row = db.execute("SELECT value FROM metadata WHERE key='recorder_cursor'").fetchone()
         return (row[0] if row else None, db.execute("SELECT count(*) FROM evidence").fetchone()[0])
+    finally:
+        db.close()
+
+
+def read_trip_recoveries(path):
+    """Return original local observations explicitly selected for recovery."""
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("invalid archive path")
+    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+    try:
+        rows = db.execute(
+            "SELECT identity, digest, payload FROM evidence "
+            "WHERE kind = ? AND identity IN "
+            "(SELECT identity FROM evidence WHERE kind = ? GROUP BY identity HAVING count(*) = 1)",
+            (TRIP_RECOVERY_KIND, TRIP_RECOVERY_KIND),
+        )
+        result = []
+        for identity, digest, payload in rows:
+            if hashlib.sha256(payload.encode()).hexdigest() != digest:
+                continue
+            try:
+                row = json.loads(payload)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(row, dict) and row.get("id") == identity:
+                result.append(row)
+        return result
     finally:
         db.close()

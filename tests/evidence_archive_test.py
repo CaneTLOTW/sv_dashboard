@@ -39,3 +39,24 @@ with tempfile.TemporaryDirectory() as directory:
     assert subprocess.run(cmd,capture_output=True).returncode!=0
     assert subprocess.run([*cmd[:3],"--vehicle-prefix","other","--store",str(source),"--output",str(Path(directory)/"wrong")],capture_output=True).returncode!=0
 print("Evidence journal and non-overwriting staging tests passed")
+
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "archive.sqlite3"
+    backup = Path(directory) / "backup.sqlite3"
+    source = Path(directory) / "trip.json"
+    trip = {"id": "local:1", "start_time": "2026-09-29T10:00:00Z",
+            "end_time": "2026-09-29T10:20:00Z", "duration_seconds": 1200,
+            "distance_km": 18, "start_mileage": 1000, "end_mileage": 1018}
+    source.write_text(json.dumps({"local_trip": trip}))
+    m.write_records(path, [m.encode("local_trip", trip["id"], trip)])
+    cli = [sys.executable, str(Path(__file__).parents[1] / "dev/import_local_trip_recovery.py"),
+           str(path), str(source), str(backup)]
+    assert m.read_trip_recoveries(path) == []
+    assert subprocess.run(cli, check=True, capture_output=True).stdout.startswith(b"PASS")
+    assert m.read_trip_recoveries(path) == [trip]
+    assert m.read_trip_recoveries(backup) == []
+    assert m.read_cursor(backup) == (None, 1)
+    assert subprocess.run(cli, check=True, capture_output=True).stdout.startswith(b"NO-OP")
+    source.write_text(json.dumps({"local_trip": dict(trip, energy_kwh=3)}))
+    assert subprocess.run(cli, capture_output=True).returncode != 0
+    assert m.read_trip_recoveries(path) == [trip]

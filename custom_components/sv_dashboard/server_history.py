@@ -12,6 +12,7 @@ import asyncio
 from datetime import datetime, timedelta
 import logging
 import math
+import sqlite3
 from typing import Any
 
 from homeassistant.components.recorder import get_instance
@@ -46,6 +47,7 @@ from .trip_speed import resolve_trip_speed
 from .trip_field_resolution import resolve_canonical_trip_fields
 from .entity_identity import vehicle_vin
 from .history_archive import empty_trip_archive, merge_trip_versions, archive_rows
+from .evidence_archive import read_trip_recoveries
 from .history_reconcile import (
     AUTO_RECONCILE_DELAYS_SECONDS,
     completion_key,
@@ -690,6 +692,7 @@ class ServerHistoryManager:
         self._store = Store(hass, _STORE_VERSION, f"{DOMAIN}_{slug}_server_history")
         self._trip_archive_store = Store(hass, 1, f"{DOMAIN}_{slug}_trip_archive")
         self._trip_archive = None
+        self._operator_trip_recoveries: list[dict[str, Any]] = []
         self._curve_store = Store(hass, _CURVE_STORE_VERSION, f"{DOMAIN}_{slug}_charge_curves")
         self._curve_data: dict[str, Any] = self._empty_curve_data()
         self.data: dict[str, Any] = self._empty_data()
@@ -1152,7 +1155,11 @@ class ServerHistoryManager:
                 add_observed(normalized, prefer_new=True)
         windows = reconstruct_charge_windows(all_trips)
         canonical_charges = merge_charges(windows, list(observed_by_id.values()))
-        recovered = recover_local_odometer_gaps(all_trips, local_trips)
+        local_ids = {row.get("id") for row in local_trips}
+        recovery_inputs = local_trips + [
+            row for row in self._operator_trip_recoveries if row["id"] not in local_ids
+        ]
+        recovered = recover_local_odometer_gaps(all_trips, recovery_inputs)
         self.data["canonical_trips"] = all_trips
         self.data["canonical_charges"] = canonical_charges
         self.data["recovered_local_trips"] = recovered
@@ -1283,6 +1290,14 @@ class ServerHistoryManager:
         stored = await self._store.async_load()
         if isinstance(stored, dict):
             self._migrate_data(stored)
+        evidence = getattr(self.metrics, "evidence_archive", None)
+        if evidence is not None:
+            try:
+                self._operator_trip_recoveries = await self.hass.async_add_executor_job(
+                    read_trip_recoveries, evidence.path
+                )
+            except (OSError, ValueError, sqlite3.Error):
+                _LOGGER.warning("Could not read operator trip recovery evidence")
         # A stored timestamp/row set is archival until this process proves a
         # current callable capability and completes a successful sync.
         self.data["server_history_ready"] = False
