@@ -4,8 +4,8 @@
  * status entity created by the backend config entry. It never derives IDs from
  * VINs or friendly names.
  */
-import { languageFor, localeFor, textFor } from "./i18n.js?v=0.7.3-beta.27";
-import { climatePresentation } from "./climate-presentation-core.js?v=0.7.3-beta.27";
+import { languageFor, localeFor, textFor } from "./i18n.js?v=0.7.3-beta.28";
+import { climatePresentation } from "./climate-presentation-core.js?v=0.7.3-beta.28";
 
 const STRATEGY_TYPE = "sv-dashboard";
 const STATUS_DOMAIN = "sv_dashboard";
@@ -96,6 +96,52 @@ export function chargeLimitCards(mapped, strings, supportsCharging) {
     button_action: { tap_action: { action: "toggle" } },
   });
   return cards;
+}
+
+// Navigation only: authentication and remote authorization belong to Stellantis
+// Vehicles. Never start a config flow or send a vehicle command from this hint.
+function stellantisIntegrationLink(strings) {
+  return {
+    type: "button",
+    name: strings.remoteAccessOpen,
+    icon: "mdi:account-key-outline",
+    show_state: false,
+    tap_action: {
+      action: "navigate",
+      navigation_path: "/config/integrations/integration/stellantis_vehicles",
+    },
+    hold_action: { action: "none" },
+    double_tap_action: { action: "none" },
+    grid_options: { columns: "full" },
+  };
+}
+
+function remoteAccessCards(statusEntity, strings) {
+  // HA tracks these template dependencies, including a changed entity mapping
+  // after reauthentication. Do not freeze the initial mapping or infer OAuth,
+  // subscription or vehicle-command capability from this connectivity state.
+  const content = `### ${strings.remoteAccessTitle}
+
+${strings.remoteAccessInfo}
+
+{% set registry = state_attr(${JSON.stringify(statusEntity)}, 'entity_mapping') %}
+{% set remote_entity = registry.get('remote_commands') if registry is mapping else none %}
+{% set remote_known = remote_entity is string and remote_entity %}
+{% if not remote_known %}
+<ha-alert alert-type="info">${strings.remoteAccessUnmapped}</ha-alert>
+{% elif not is_state(remote_entity, 'on') %}
+<ha-alert alert-type="warning">${strings.remoteAccessUnavailable}</ha-alert>
+{% endif %}
+{% if not remote_known or not is_state(remote_entity, 'on') %}
+
+${strings.remoteAccessRecovery}
+
+${strings.remoteAccessCause}
+{% endif %}`;
+  return [
+    { type: "markdown", content, grid_options: { columns: "full" } },
+    stellantisIntegrationLink(strings),
+  ];
 }
 
 class SvDashboardStrategy extends HTMLElement {
@@ -741,7 +787,7 @@ class SvDashboardStrategy extends HTMLElement {
       });
     }
 
-    if (modules.wakeup && (control("manual_wakeup") || entity("wakeup"))) {
+    if (modules.wakeup) {
       const wakeupStatusEntity = entity("command_status") || control("manual_wakeup");
       const wakeupIntervalEntity = control("notification_setting_wakeup_interval_minutes");
       const staleHomeEntity = control("notification_setting_stale_home_hours");
@@ -806,7 +852,7 @@ class SvDashboardStrategy extends HTMLElement {
                   },
                 },
                 grid_options: { columns: "full" },
-              } : { type: "button", entity: entity("wakeup"), name: strings.manualWakeup, icon: "mdi:car-key", show_state: false, grid_options: { columns: "full" } },
+              } : entity("wakeup") ? { type: "button", entity: entity("wakeup"), name: strings.manualWakeup, icon: "mdi:car-key", show_state: false, grid_options: { columns: "full" } } : null,
               controlSwitch("wakeup_hourly", strings.periodicWakeup, "mdi:car-clock", "full"),
               controlSwitch("wakeup_probe", strings.availabilityProbe, "mdi:access-point-check", "full"),
               supportsCharging ? controlSwitch("wakeup_charging", strings.chargeWakeup, "mdi:battery-sync-outline", "full") : null,
@@ -825,6 +871,7 @@ class SvDashboardStrategy extends HTMLElement {
             type: "grid",
             cards: [
               { type: "heading", heading: strings.reachability, icon: "mdi:access-point-network", heading_style: "title" },
+              ...remoteAccessCards(statusEntity, strings),
               { type: "markdown", content: reachabilityDiagnostics, entity_id: [statusEntity], grid_options: { columns: "full" } },
             ],
           },
@@ -947,6 +994,8 @@ class SvDashboardStrategy extends HTMLElement {
         entity("privacy") ? separator(strings.privacySharing, "mdi:shield-account") : null,
         entity("privacy") ? { ...bubble("privacy", strings.privacyDataSharing, "mdi:shield-check", [subState("privacy_mode", "", "mdi:shield-account")]), show_state: false, styles: `\${(() => { const raw=hass.states[entity]?.state; card.querySelector('.bubble-state').innerText=raw==='on'?${literalText(strings.unrestricted)}:raw==='off'?${literalText(strings.restricted)}:'—'; icon.setAttribute('icon',raw==='on'?'mdi:shield-check':raw==='off'?'mdi:shield-alert-outline':'mdi:shield-question'); })()}` } : null,
         separator(strings.settings, "mdi:cog-outline"),
+        markdown(strings.remoteAccessInfo),
+        stellantisIntegrationLink(strings),
         refreshIntervalPreset ? { type: "custom:bubble-card", card_type: "select", entity: refreshIntervalPreset, name: strings.refreshInterval, icon: "mdi:update", show_state: true, force_icon: true } : entity("refresh_interval") ? { type: "custom:bubble-card", card_type: "button", button_type: "state", entity: entity("refresh_interval"), name: strings.refreshInterval, icon: "mdi:update", show_state: true, force_icon: true, button_action: { tap_action: { action: "more-info" }, hold_action: { action: "more-info" } } } : null,
         supportsElectric && entity("battery_values_correction") ? { type: "custom:bubble-card", card_type: "button", button_type: "switch", entity: entity("battery_values_correction"), name: strings.correctBatteryValues, icon: "mdi:auto-fix", show_state: true, force_icon: true } : null,
         entity("abrp_sync") ? separator("ABRP", "mdi:map-marker-path") : null,

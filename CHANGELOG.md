@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3-beta.28 — remote access guidance
+
+- Explain the separate Stellantis Vehicles sign-in and remote-command setup in the existing Wake-up view, using the current mapped remote-connection entity. Missing mapping and unavailable/disconnected states receive guidance; a connected state keeps only neutral information. Reauthentication and subscription status are never inferred from an unavailable entity.
+- Keep the Wake-up view accessible when its module is enabled but remote buttons are absent. Provide navigation to the owning Stellantis Vehicles integration in Wake-up and System settings; no authentication requests, vehicle commands, new polling or scheduler changes.
+- Localize the guidance in all 18 supported languages and retain the beta.27 history browser and beta.26 public charge evidence. Candidate development only; no runtime installation is implied.
+
 ## 0.7.3-beta.27 — compact history browser
 
 - Shared unobtrusive history menu for trip/charge overview cards: latest 30, 90, 180 entries, current year or inclusive custom dates, incremental scrolling in blocks of 30, fixed card height, preserved load depth and older curve deep links. Archived snapshots remain visibly separate from ready server history. No raw-data migration or upstream polling. Existing public charge evidence v2 source retained. Transport pagination is not part of this candidate.

@@ -3415,4 +3415,174 @@ const HISTORY_BROWSER_TEXT = {
 };
 const HISTORY_BROWSER_KEYS = ["period","lastEntries","currentYear","customPeriod","from","to","apply","invalidRange","visibleEntries","end","hiddenTrips","localArchive","recorderOnly"];
 FRONTEND_TEXT.historyBrowser = Object.fromEntries(Object.entries(HISTORY_BROWSER_TEXT).map(([lang, values]) => [lang, Object.fromEntries(HISTORY_BROWSER_KEYS.map((key, index) => [key, values[index]]))]));
+// Remote access guidance is informational; connection state is not a diagnosis.
+const REMOTE_ACCESS_TEXT = {
+  "de": [
+    "Anmeldung & Fernbefehle",
+    "Stellantis Vehicles verwaltet Anmeldung und Fernbefehle. SV Dashboard nutzt die dort bereitgestellten Funktionen.",
+    "Der Status der Fernverbindung ist hier nicht zugeordnet. Die zugehörige Entität kann fehlen oder deaktiviert sein.",
+    "Die Fernverbindung wird derzeit nicht als verbunden gemeldet. Fahrzeugdaten können trotzdem weiter ankommen.",
+    "Öffne den betroffenen Eintrag in Stellantis Vehicles und prüfe „Neu konfigurieren“ oder eine angebotene Neuauthentifizierung. Schließe eine erforderliche SMS-/PIN-Bestätigung vollständig ab.",
+    "Der Status allein belegt weder einen Anmeldefehler noch ein abgelaufenes Abo. Prüfe bei Bedarf auch die offizielle Fahrzeug-App und die dort angezeigten Dienste.",
+    "Stellantis Vehicles öffnen"
+  ],
+  "en": [
+    "Sign-in & remote commands",
+    "Stellantis Vehicles manages sign-in and remote commands. SV Dashboard uses the functions provided by that integration.",
+    "The remote connection status is not mapped here. Its entity may be missing or disabled.",
+    "The remote connection is not currently reported as connected. Vehicle data can still continue to arrive.",
+    "Open the affected entry in Stellantis Vehicles and check Reconfigure or an offered reauthentication flow. Complete any required SMS/PIN verification.",
+    "This status alone proves neither a sign-in failure nor an expired subscription. If needed, also check the official vehicle app and the services shown there.",
+    "Open Stellantis Vehicles"
+  ],
+  "fr": [
+    "Connexion et commandes à distance",
+    "Stellantis Vehicles gère la connexion et les commandes à distance. SV Dashboard utilise les fonctions fournies par cette intégration.",
+    "L’état de la connexion à distance n’est pas associé ici. Son entité peut être absente ou désactivée.",
+    "La connexion à distance n’est actuellement pas signalée comme établie. Les données du véhicule peuvent toutefois continuer à arriver.",
+    "Ouvrez l’entrée concernée dans Stellantis Vehicles et vérifiez l’option Reconfigurer ou la réauthentification proposée. Terminez toute vérification SMS/PIN requise.",
+    "Cet état seul ne prouve ni un échec de connexion ni l’expiration d’un abonnement. Au besoin, consultez aussi l’application officielle du véhicule et les services qui y figurent.",
+    "Ouvrir Stellantis Vehicles"
+  ],
+  "it": [
+    "Accesso e comandi remoti",
+    "Stellantis Vehicles gestisce l’accesso e i comandi remoti. SV Dashboard usa le funzioni fornite da questa integrazione.",
+    "Lo stato della connessione remota non è associato qui. La relativa entità potrebbe mancare o essere disabilitata.",
+    "La connessione remota al momento non risulta connessa. I dati del veicolo possono comunque continuare ad arrivare.",
+    "Apri la voce interessata in Stellantis Vehicles e verifica Riconfigura o la riautenticazione proposta. Completa eventuali verifiche SMS/PIN richieste.",
+    "Questo stato da solo non dimostra né un errore di accesso né un abbonamento scaduto. Se necessario, controlla anche l’app ufficiale del veicolo e i servizi indicati.",
+    "Apri Stellantis Vehicles"
+  ],
+  "es": [
+    "Inicio de sesión y comandos remotos",
+    "Stellantis Vehicles gestiona el inicio de sesión y los comandos remotos. SV Dashboard utiliza las funciones que proporciona esa integración.",
+    "El estado de la conexión remota no está asociado aquí. Su entidad puede faltar o estar desactivada.",
+    "La conexión remota no figura actualmente como conectada. Los datos del vehículo pueden seguir llegando.",
+    "Abre la entrada afectada en Stellantis Vehicles y revisa Reconfigurar o la reautenticación que se ofrezca. Completa cualquier verificación por SMS/PIN que se solicite.",
+    "Este estado por sí solo no demuestra un fallo de inicio de sesión ni una suscripción caducada. Si es necesario, revisa también la aplicación oficial del vehículo y los servicios que muestra.",
+    "Abrir Stellantis Vehicles"
+  ],
+  "pt": [
+    "Início de sessão e comandos remotos",
+    "O Stellantis Vehicles gere o início de sessão e os comandos remotos. O SV Dashboard utiliza as funções disponibilizadas por essa integração.",
+    "O estado da ligação remota não está associado aqui. A respetiva entidade pode estar ausente ou desativada.",
+    "A ligação remota não é atualmente apresentada como ligada. Os dados do veículo podem continuar a chegar.",
+    "Abra a entrada afetada no Stellantis Vehicles e verifique Reconfigurar ou a reautenticação proposta. Conclua qualquer verificação por SMS/PIN necessária.",
+    "Este estado, por si só, não prova uma falha de início de sessão nem uma subscrição expirada. Se necessário, consulte também a aplicação oficial do veículo e os serviços aí indicados.",
+    "Abrir Stellantis Vehicles"
+  ],
+  "nl": [
+    "Aanmelding en opdrachten op afstand",
+    "Stellantis Vehicles beheert de aanmelding en opdrachten op afstand. SV Dashboard gebruikt de functies van die integratie.",
+    "De status van de externe verbinding is hier niet gekoppeld. De bijbehorende entiteit kan ontbreken of uitgeschakeld zijn.",
+    "De externe verbinding wordt momenteel niet als verbonden gemeld. Voertuiggegevens kunnen nog steeds binnenkomen.",
+    "Open de betreffende vermelding in Stellantis Vehicles en controleer Opnieuw configureren of de aangeboden herauthenticatie. Rond een vereiste sms-/pincodeverificatie volledig af.",
+    "Deze status alleen bewijst geen aanmeldfout of verlopen abonnement. Controleer zo nodig ook de officiële voertuigapp en de diensten die daar staan.",
+    "Stellantis Vehicles openen"
+  ],
+  "da": [
+    "Login og fjernkommandoer",
+    "Stellantis Vehicles håndterer login og fjernkommandoer. SV Dashboard bruger funktionerne fra denne integration.",
+    "Status for fjernforbindelsen er ikke tilknyttet her. Den tilhørende entitet kan mangle eller være deaktiveret.",
+    "Fjernforbindelsen meldes ikke som forbundet i øjeblikket. Køretøjsdata kan stadig blive modtaget.",
+    "Åbn den berørte post i Stellantis Vehicles, og kontrollér Konfigurer igen eller den tilbudte godkendelse. Gennemfør eventuel påkrævet SMS-/PIN-bekræftelse.",
+    "Denne status alene beviser hverken en loginfejl eller et udløbet abonnement. Kontrollér om nødvendigt også køretøjets officielle app og de viste tjenester.",
+    "Åbn Stellantis Vehicles"
+  ],
+  "nb": [
+    "Innlogging og fjernkommandoer",
+    "Stellantis Vehicles håndterer innlogging og fjernkommandoer. SV Dashboard bruker funksjonene fra denne integrasjonen.",
+    "Statusen for fjerntilkoblingen er ikke tilordnet her. Den tilhørende entiteten kan mangle eller være deaktivert.",
+    "Fjerntilkoblingen rapporteres for øyeblikket ikke som tilkoblet. Kjøretøydata kan fortsatt komme inn.",
+    "Åpne den berørte oppføringen i Stellantis Vehicles, og kontroller Konfigurer på nytt eller tilbudt ny autentisering. Fullfør eventuell nødvendig SMS-/PIN-bekreftelse.",
+    "Denne statusen alene beviser verken en innloggingsfeil eller et utløpt abonnement. Kontroller ved behov også kjøretøyets offisielle app og tjenestene som vises der.",
+    "Åpne Stellantis Vehicles"
+  ],
+  "sv": [
+    "Inloggning och fjärrkommandon",
+    "Stellantis Vehicles hanterar inloggning och fjärrkommandon. SV Dashboard använder funktionerna från den integrationen.",
+    "Fjärranslutningens status är inte kopplad här. Den tillhörande entiteten kan saknas eller vara inaktiverad.",
+    "Fjärranslutningen rapporteras för närvarande inte som ansluten. Fordonsdata kan fortfarande komma in.",
+    "Öppna den berörda posten i Stellantis Vehicles och kontrollera Konfigurera om eller den erbjudna återautentiseringen. Slutför eventuell SMS-/PIN-verifiering som krävs.",
+    "Denna status ensam bevisar varken ett inloggningsfel eller ett utgånget abonnemang. Kontrollera vid behov även fordonets officiella app och tjänsterna som visas där.",
+    "Öppna Stellantis Vehicles"
+  ],
+  "fi": [
+    "Kirjautuminen ja etäkomennot",
+    "Stellantis Vehicles hallinnoi kirjautumista ja etäkomentoja. SV Dashboard käyttää tämän integraation tarjoamia toimintoja.",
+    "Etäyhteyden tilaa ei ole määritetty tähän. Siihen liittyvä entiteetti voi puuttua tai olla poistettu käytöstä.",
+    "Etäyhteyttä ei tällä hetkellä ilmoiteta yhdistetyksi. Ajoneuvon tietoja voi silti saapua.",
+    "Avaa kyseinen määritys Stellantis Vehicles -integraatiossa ja tarkista uudelleenmääritys tai tarjottu uudelleentodennus. Suorita mahdollinen SMS-/PIN-vahvistus loppuun.",
+    "Tämä tila yksin ei osoita kirjautumisvirhettä tai vanhentunutta tilausta. Tarkista tarvittaessa myös ajoneuvon virallinen sovellus ja siinä näkyvät palvelut.",
+    "Avaa Stellantis Vehicles"
+  ],
+  "pl": [
+    "Logowanie i polecenia zdalne",
+    "Stellantis Vehicles zarządza logowaniem i poleceniami zdalnymi. SV Dashboard korzysta z funkcji udostępnianych przez tę integrację.",
+    "Status połączenia zdalnego nie jest tutaj przypisany. Powiązana encja może być nieobecna lub wyłączona.",
+    "Połączenie zdalne nie jest obecnie zgłaszane jako połączone. Dane pojazdu mogą nadal napływać.",
+    "Otwórz odpowiedni wpis w Stellantis Vehicles i sprawdź opcję ponownej konfiguracji lub proponowanego uwierzytelnienia. Dokończ wymaganą weryfikację SMS/PIN.",
+    "Sam ten status nie dowodzi błędu logowania ani wygaśnięcia subskrypcji. W razie potrzeby sprawdź również oficjalną aplikację pojazdu i widoczne w niej usługi.",
+    "Otwórz Stellantis Vehicles"
+  ],
+  "cs": [
+    "Přihlášení a vzdálené příkazy",
+    "Stellantis Vehicles spravuje přihlášení a vzdálené příkazy. SV Dashboard využívá funkce poskytované touto integrací.",
+    "Stav vzdáleného připojení zde není přiřazen. Příslušná entita může chybět nebo být zakázaná.",
+    "Vzdálené připojení nyní není hlášeno jako připojené. Údaje z vozidla mohou přesto nadále přicházet.",
+    "Otevřete příslušnou položku ve Stellantis Vehicles a zkontrolujte možnost nové konfigurace nebo nabídnutého opětovného ověření. Dokončete případné požadované ověření SMS/PIN.",
+    "Tento stav sám o sobě neprokazuje chybu přihlášení ani vypršení předplatného. V případě potřeby zkontrolujte také oficiální aplikaci vozidla a zobrazené služby.",
+    "Otevřít Stellantis Vehicles"
+  ],
+  "sk": [
+    "Prihlásenie a vzdialené príkazy",
+    "Stellantis Vehicles spravuje prihlásenie a vzdialené príkazy. SV Dashboard používa funkcie poskytované touto integráciou.",
+    "Stav vzdialeného pripojenia tu nie je priradený. Príslušná entita môže chýbať alebo byť vypnutá.",
+    "Vzdialené pripojenie sa momentálne nehlási ako pripojené. Údaje z vozidla môžu naďalej prichádzať.",
+    "Otvorte príslušnú položku v Stellantis Vehicles a skontrolujte možnosť novej konfigurácie alebo ponúknutého opätovného overenia. Dokončite prípadné požadované overenie SMS/PIN.",
+    "Tento stav sám osebe nedokazuje chybu prihlásenia ani vypršanie predplatného. V prípade potreby skontrolujte aj oficiálnu aplikáciu vozidla a zobrazené služby.",
+    "Otvoriť Stellantis Vehicles"
+  ],
+  "hu": [
+    "Bejelentkezés és távoli parancsok",
+    "A Stellantis Vehicles kezeli a bejelentkezést és a távoli parancsokat. Az SV Dashboard ennek az integrációnak a funkcióit használja.",
+    "A távoli kapcsolat állapota itt nincs hozzárendelve. A hozzá tartozó entitás hiányozhat vagy le lehet tiltva.",
+    "A távoli kapcsolat jelenleg nem csatlakozott állapotot jelez. A jármű adatai ettől még továbbra is érkezhetnek.",
+    "Nyisd meg az érintett bejegyzést a Stellantis Vehicles integrációban, és ellenőrizd az újrakonfigurálást vagy a felajánlott újrahitelesítést. Végezd el a szükséges SMS-/PIN-ellenőrzést.",
+    "Ez az állapot önmagában nem bizonyít bejelentkezési hibát vagy lejárt előfizetést. Szükség esetén ellenőrizd a jármű hivatalos alkalmazását és az ott felsorolt szolgáltatásokat is.",
+    "Stellantis Vehicles megnyitása"
+  ],
+  "ro": [
+    "Autentificare și comenzi la distanță",
+    "Stellantis Vehicles gestionează autentificarea și comenzile la distanță. SV Dashboard folosește funcțiile oferite de această integrare.",
+    "Starea conexiunii la distanță nu este asociată aici. Entitatea corespunzătoare poate lipsi sau poate fi dezactivată.",
+    "Conexiunea la distanță nu este raportată momentan ca fiind conectată. Datele vehiculului pot continua să sosească.",
+    "Deschide intrarea afectată în Stellantis Vehicles și verifică Reconfigurează sau reautentificarea oferită. Finalizează orice verificare SMS/PIN necesară.",
+    "Această stare singură nu dovedește o eroare de autentificare sau un abonament expirat. Dacă este necesar, verifică și aplicația oficială a vehiculului și serviciile afișate acolo.",
+    "Deschide Stellantis Vehicles"
+  ],
+  "sl": [
+    "Prijava in oddaljeni ukazi",
+    "Stellantis Vehicles upravlja prijavo in oddaljene ukaze. SV Dashboard uporablja funkcije te integracije.",
+    "Stanje oddaljene povezave tukaj ni povezano z entiteto. Ustrezna entiteta morda manjka ali je onemogočena.",
+    "Oddaljena povezava trenutno ni označena kot povezana. Podatki vozila lahko kljub temu še naprej prihajajo.",
+    "Odprite ustrezni vnos v Stellantis Vehicles in preverite ponovno konfiguracijo ali ponujeno ponovno preverjanje pristnosti. Dokončajte morebitno zahtevano potrditev SMS/PIN.",
+    "To stanje samo po sebi ne dokazuje napake pri prijavi ali potekle naročnine. Po potrebi preverite tudi uradno aplikacijo vozila in tam prikazane storitve.",
+    "Odpri Stellantis Vehicles"
+  ],
+  "hr": [
+    "Prijava i daljinske naredbe",
+    "Stellantis Vehicles upravlja prijavom i daljinskim naredbama. SV Dashboard koristi funkcije te integracije.",
+    "Status daljinske veze ovdje nije pridružen. Odgovarajući entitet možda nedostaje ili je onemogućen.",
+    "Daljinska veza trenutačno nije prijavljena kao povezana. Podaci vozila i dalje mogu pristizati.",
+    "Otvorite odgovarajući unos u Stellantis Vehicles i provjerite ponovnu konfiguraciju ili ponuđenu ponovnu autentifikaciju. Dovršite potrebnu SMS/PIN provjeru.",
+    "Ovaj status sam po sebi ne dokazuje pogrešku prijave ili istek pretplate. Po potrebi provjerite i službenu aplikaciju vozila i tamo prikazane usluge.",
+    "Otvori Stellantis Vehicles"
+  ]
+};
+const REMOTE_ACCESS_KEYS = ["remoteAccessTitle", "remoteAccessInfo", "remoteAccessUnmapped", "remoteAccessUnavailable", "remoteAccessRecovery", "remoteAccessCause", "remoteAccessOpen"];
+for (const [language, values] of Object.entries(REMOTE_ACCESS_TEXT)) {
+  Object.assign(FRONTEND_TEXT.dashboard[language], Object.fromEntries(REMOTE_ACCESS_KEYS.map((key, index) => [key, values[index]])));
+}
+
 export { FRONTEND_TEXT, languageFor, localeFor, textFor };

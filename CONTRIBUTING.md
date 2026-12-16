@@ -35,7 +35,8 @@ discussion rules.
 
 ## Verification
 
-Run the validation commands in [AGENTS.md](AGENTS.md). Runtime acceptance uses
+Install the test-only template renderer with `python3 -m pip install -r tests/requirements.txt`,
+then run the validation commands in [AGENTS.md](AGENTS.md). Runtime acceptance uses
 the designated Home Assistant instance and must deploy the exact candidate
 `develop` SHA. Record that SHA and the result in the GitHub Issue. Test a newly
 created config entry when onboarding/config-flow behavior changed and verify the

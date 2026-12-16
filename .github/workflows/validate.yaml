@@ -74,6 +74,9 @@ jobs:
           node --check custom_components/sv_dashboard/static/range-calculator-core.js
           node --check custom_components/sv_dashboard/static/departure-planning-card.js
 
+      - name: Install template test dependency
+        run: python3 -m pip install -r tests/requirements.txt
+
       - name: Run Node regression tests
         run: node --test tests/*.test.mjs
 

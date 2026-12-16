@@ -1,0 +1,2 @@
+# Render the actual Home Assistant Markdown templates in a sandbox during UI tests.
+Jinja2==3.1.6

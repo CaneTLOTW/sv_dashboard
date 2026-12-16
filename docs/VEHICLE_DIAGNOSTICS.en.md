@@ -20,6 +20,33 @@ level, and mapped vehicle-data state changes. Missing optional entities and an
 empty Recorder result are normal and do not fail the System view. The current
 refresh interval is shown separately from its historical state changes.
 
+## Sign-in and remote access
+
+The existing **Wake-up → Reachability** section includes a sign-in and remote-command
+hint and an **Open Stellantis Vehicles** button. The same navigation is available
+under **System → Settings**. Both buttons open the owning integration at
+`/config/integrations/integration/stellantis_vehicles`; they do not start a sign-in
+flow, fetch tokens, send SMS or issue any vehicle command.
+
+The hint uses the selected SV entry's current `entity_mapping` and the mapped
+`remote_commands` entity. Home Assistant's native Markdown template tracking
+re-evaluates it when the status mapping or the remote-connection state changes.
+A missing mapping is described separately from a mapped but disconnected,
+unknown or unavailable connection. The Wake-up view remains available while its
+module is enabled even if no remote button is currently mapped. A reported `on`
+connection removes the warning and recovery instructions, leaving neutral
+integration information and the navigation button.
+
+New vehicle data does not by itself establish working remote authorization.
+Conversely, an unavailable remote entity does not identify an expired subscription,
+an invalid token or disabled remote-command configuration. The hint directs the
+user to the affected Stellantis Vehicles entry to check reconfiguration or a
+requested reauthentication, including any required SMS/PIN step. If necessary,
+the official vehicle app and its listed services provide separate evidence.
+The availability of an individual climate button is not treated as an
+authentication diagnosis; vehicle conditions may affect individual commands.
+A connected entity is not confirmation that preconditioning physically ran.
+
 ## What Recorder evidence means
 
 - Event time is the Home Assistant state timestamp stored by Recorder.

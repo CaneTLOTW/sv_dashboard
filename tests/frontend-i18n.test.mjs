@@ -35,6 +35,7 @@ const CAPABILITY_EXCEPTIONS = {
   tripHistory: new Set(["reconstructedGap", "localGapRecovery"]),
   chargeHistory: new Set(["sessionSegments", "sessionPauses", "sessionElapsed", "sessionPlugTime"]),
   dashboard: new Set([
+    "remoteAccessTitle", "remoteAccessInfo", "remoteAccessUnmapped", "remoteAccessUnavailable", "remoteAccessRecovery", "remoteAccessCause", "remoteAccessOpen",
     "packageLoadFailed",
     "departureStatus_missed", "departureStatus_recent", "departurePreparation", "departureDataAge",
     "departureQuickTitle", "departureQuickToday", "departureQuickTomorrow", "departureQuickSave", "departureQuickPast", "departureQuickDuplicate",

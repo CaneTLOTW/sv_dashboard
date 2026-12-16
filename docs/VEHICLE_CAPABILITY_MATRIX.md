@@ -158,3 +158,22 @@ Confirmation window up to ten minutes after dispatch, capped at departure. No se
 ## Bounded climate retry (beta.22)
 
 Owner explicitly requested one redundant start when no activity is known at +5 minutes. Reuse current local telemetry and all dispatch gates; no retry on known ON/unknown, observed ON since dispatch, observed HA stop or changed stop button, missing stop observation, disarm/changed profile, restart or existing retry claim. Persist claim before pressing the same mapped start button, recheck immediately before sending. The original ten-minute confirmation deadline is not extended. Unobserved external app commands and duplicate-start behavior at the vehicle are not independently verified.
+
+## Remote-command authorization (2026-12-16 owner UI evidence)
+
+- **Confirmed UI evidence:** owner-provided screenshots showed recent vehicle-data
+  updates alongside an unavailable remote connection and wake-up control. After
+  the owner completed remote reauthentication with the SMS code and personal PIN,
+  the UI reported the remote connection as connected and exposed wake-up and
+  preconditioning start/stop controls again. Screenshots remain private.
+- **Unknown:** physical execution of a new preconditioning command, the exact
+  currently installed upstream commit, and the vehicle-specific subscription
+  record were not independently verified in this source-development session.
+- **Interpretation:** vehicle-data updates and remote-command availability are
+  separate observations. This owner's recovery supports investigating remote
+  authorization, but an unavailable entity alone must never be classified as an
+  expired subscription, invalid OAuth token or `remote_commands=false`.
+- **Dashboard policy:** consume the existing mapped connection state, explain
+  absent mapping separately, and navigate to Stellantis Vehicles for sign-in
+  management. No independent OAuth stack, credential storage, command probe or
+  automatic reauthentication is added. A connected state keeps neutral guidance.

@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from "./vendor-lit.js?v=0.6.0-beta.7";
-import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.27";
-import { insertOdometerGapRows, semanticTripTime, tripFilterTime } from "./trip-gap-core.js?v=0.7.3-beta.27";
-import { HistoryBrowser, historyBrowserStyles } from "./history-browser.js?v=0.7.3-beta.27";
+import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.28";
+import { insertOdometerGapRows, semanticTripTime, tripFilterTime } from "./trip-gap-core.js?v=0.7.3-beta.28";
+import { HistoryBrowser, historyBrowserStyles } from "./history-browser.js?v=0.7.3-beta.28";
 
 /**
  * Standalone Lovelace card for the historic Stellantis "last trip" sensor.
