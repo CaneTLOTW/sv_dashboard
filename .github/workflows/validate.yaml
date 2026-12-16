@@ -45,6 +45,7 @@ jobs:
           python3 tests/vehicle_diagnostics_test.py
           python3 tests/trip_field_resolution_test.py
           python3 tests/charge_resolution_test.py
+          python3 tests/test_session_evidence.py
           python3 tests/monthly_statistics_test.py
           python3 tests/departure_plan_test.py
 
