@@ -14,6 +14,8 @@ Before starting or closing release work:
 
 At a stable promotion boundary, `main` and `develop` should point to the same exact accepted SHA.
 
+Using `main` as the default is this repository's release policy, not a general Marketplace requirement. Catalog preparation must not trigger promotion of an unaccepted Candidate.
+
 ## 2. Version/cache coherence
 
 For a runtime release:
@@ -48,6 +50,8 @@ The exact `develop` Candidate must pass the repository gates:
 - [ ] JavaScript syntax checks;
 - [ ] Node regression suite;
 - [ ] JSON validation;
+- [ ] `python3 scripts/check_marketplace_distribution.py` confirms the standard source-archive package layout, required assets and version agreement;
+- [ ] `python3 tests/marketplace_resources_test.py` confirms the real Lovelace preflight accepts Marketplace and legacy card resource paths;
 - [ ] Home Assistant 18-language key/placeholder parity;
 - [ ] frontend 18-language key/placeholder parity and locale fallback checks;
 - [ ] backend 18-language message/placeholder parity;
@@ -57,6 +61,8 @@ The exact `develop` Candidate must pass the repository gates:
 - [ ] Hassfest.
 - [ ] for catalog submission: passing HACS action without ignored checks, Hassfest, a published release, packaged `brand/icon.png`, valid manifest and repository metadata; check current [catalog requirements](https://contributors.home-assistant.io/marketplace/guides/catalog/).
 - [ ] for store/onboarding changes: check Marketplace installation/update discovery on HA 2026.11+ and legacy HACS compatibility on the declared minimum when available. Do not claim runtime acceptance without evidence.
+
+Use the prepared [catalog submission materials](MARKETPLACE_DISTRIBUTION.md#catalog-submission-preparation) for publisher work. Re-read the live catalog/template and complete the exact release/action links before submitting; the stored patch and local package check do not prove an actual store install or catalog inclusion.
 
 Record the exact Candidate SHA and Validate workflow run.
 

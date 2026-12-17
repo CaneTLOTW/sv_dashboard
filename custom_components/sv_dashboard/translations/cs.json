@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Předběžná kontrola karet přehledu",
-        "description": "SV Dashboard vyžaduje Bubble Card, Button Card, ha-map-card a layout-card. Toto je orientační kontrola prostředků Lovelace registrovaných v Home Assistant:\n\n{card_status}\n\nRegistrovaný prostředek neznamená, že jej prohlížeč skutečně načetl. Chybějící karty nainstalujte pomocí HACS, ověřte, že je každá registrována jako modul JavaScript, restartujte Home Assistant a obnovte prohlížeč. Přehled před zobrazením provede konečnou kontrolu na straně prohlížeče.",
+        "description": "SV Dashboard vyžaduje Bubble Card, Button Card, ha-map-card a layout-card. Toto je orientační kontrola prostředků Lovelace registrovaných v Home Assistant:\n\n{card_status}\n\nRegistrovaný prostředek neznamená, že jej prohlížeč skutečně načetl. Chybějící karty nainstalujte přes Marketplace (HACS před Home Assistant 2026.11) a postupujte podle pokynů k prostředkům a restartování. Karty registrujte ručně jako moduly JavaScript pouze tehdy, pokud je to výslovně vyžadováno pro prostředky YAML. Poté obnovte prohlížeč. Přehled před zobrazením provede konečnou kontrolu na straně prohlížeče.",
         "data": {
           "dashboard_cards_confirmed": "Zkontroloval(a) jsem požadované karty přehledu"
         }

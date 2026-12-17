@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3-beta.29 — Marketplace distribution and setup guidance
+
+- Use Marketplace in the dependency/setup instructions in all 18 supported languages, with the correct HACS fallback for Home Assistant versions before 2026.11. Refresh the frontend and changed translation-module cache keys together.
+- Declare the optional cars/EVs Marketplace category in the integration manifest. Retain the shared `hacs.json`, the supported Home Assistant minimum, standard integration archive layout, and the package-owned `/sv_dashboard/frontend.js` resource.
+- Document Marketplace migration, public update/repair interfaces, external-card resource aliases, catalog submission and the distinction between local acceptance candidates and published releases. No vehicle requests, authentication changes, store migration or automatic installation are introduced.
+
 ## 0.7.3-beta.28 — remote access guidance
 
 - Explain the separate Stellantis Vehicles sign-in and remote-command setup in the existing Wake-up view, using the current mapped remote-connection entity. Missing mapping and unavailable/disconnected states receive guidance; a connected state keeps only neutral information. Reauthentication and subscription status are never inferred from an unavailable entity.

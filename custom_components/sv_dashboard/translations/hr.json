@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Prethodna provjera kartica nadzorne ploče",
-        "description": "SV Dashboard zahtijeva Bubble Card, Button Card, ha-map-card i layout-card. Ovo je okvirna provjera Lovelace resursa registriranih u Home Assistantu:\n\n{card_status}\n\nRegistrirani resurs ne znači da ga je preglednik učitao. Instalirajte kartice koje nedostaju putem HACS-a, provjerite je li svaka registrirana kao JavaScript modul, zatim ponovno pokrenite Home Assistant i osvježite preglednik. Nadzorna ploča prije prikaza obavlja završnu provjeru u pregledniku.",
+        "description": "SV Dashboard zahtijeva Bubble Card, Button Card, ha-map-card i layout-card. Ovo je okvirna provjera Lovelace resursa registriranih u Home Assistantu:\n\n{card_status}\n\nRegistrirani resurs ne znači da ga je preglednik učitao. Instalirajte kartice koje nedostaju putem Marketplacea (HACS prije Home Assistanta 2026.11) i slijedite upute o resursima i ponovnom pokretanju. Kartice ručno registrirajte kao JavaScript module samo kada se to izričito traži za YAML resurse. Zatim osvježite preglednik. Nadzorna ploča prije prikaza obavlja završnu provjeru u pregledniku.",
         "data": {
           "dashboard_cards_confirmed": "Provjerio sam potrebne kartice nadzorne ploče"
         }

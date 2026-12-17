@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Forhåndskontrol af dashboard-kort",
-        "description": "SV Dashboard kræver Bubble Card, Button Card, ha-map-card og layout-card. Dette er en vejledende kontrol af de Lovelace-ressourcer, der er registreret i Home Assistant:\n\n{card_status}\n\nEn registreret ressource er ikke bevis på, at browseren har indlæst den. Installer manglende kort via HACS, sørg for at hvert kort er registreret som et JavaScript-modul, genstart Home Assistant og opdater browseren. Dashboardet udfører den endelige browserkontrol før visning.",
+        "description": "SV Dashboard kræver Bubble Card, Button Card, ha-map-card og layout-card. Dette er en vejledende kontrol af de Lovelace-ressourcer, der er registreret i Home Assistant:\n\n{card_status}\n\nEn registreret ressource er ikke bevis på, at browseren har indlæst den. Installer manglende kort via Marketplace (HACS før Home Assistant 2026.11), og følg anvisningerne om ressourcer og genstart. Registrer kun kort manuelt som JavaScript-moduler, når det udtrykkeligt kræves for YAML-ressourcer. Opdater derefter browseren. Dashboardet udfører den endelige browserkontrol før visning.",
         "data": {
           "dashboard_cards_confirmed": "Jeg har gennemgået de nødvendige dashboard-kort"
         }

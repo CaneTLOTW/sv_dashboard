@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Verificação prévia dos cartões do painel",
-        "description": "O SV Dashboard requer Bubble Card, Button Card, ha-map-card e layout-card. Esta é uma verificação indicativa dos recursos Lovelace registados no Home Assistant:\n\n{card_status}\n\nUm recurso registado não garante que o navegador o tenha carregado. Instale os cartões em falta com o HACS, confirme que cada um está registado como módulo JavaScript, reinicie o Home Assistant e atualize o navegador. O painel faz a verificação final no navegador antes da apresentação.",
+        "description": "O SV Dashboard requer Bubble Card, Button Card, ha-map-card e layout-card. Esta é uma verificação indicativa dos recursos Lovelace registados no Home Assistant:\n\n{card_status}\n\nUm recurso registado não garante que o navegador o tenha carregado. Instale os cartões em falta através do Marketplace (HACS antes do Home Assistant 2026.11) e siga as indicações sobre recursos e reinício. Registe manualmente os cartões como módulos JavaScript apenas quando isso for explicitamente solicitado para recursos YAML. Depois, atualize o navegador. O painel faz a verificação final no navegador antes da apresentação.",
         "data": {
           "dashboard_cards_confirmed": "Revisei os cartões necessários do painel"
         }

@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Irányítópult-kártyák előzetes ellenőrzése",
-        "description": "Az SV Dashboard használatához Bubble Card, Button Card, ha-map-card és layout-card szükséges. Ez a Home Assistantban regisztrált Lovelace-erőforrások tájékoztató jellegű ellenőrzése:\n\n{card_status}\n\nA regisztrált erőforrás nem bizonyítja, hogy a böngésző be is töltötte. Telepítse a hiányzó kártyákat HACS segítségével, ellenőrizze, hogy mindegyik JavaScript-modulként van regisztrálva, majd indítsa újra a Home Assistantot és frissítse a böngészőt. Az irányítópult megjelenítés előtt elvégzi a végső böngészőoldali ellenőrzést.",
+        "description": "Az SV Dashboard használatához Bubble Card, Button Card, ha-map-card és layout-card szükséges. Ez a Home Assistantban regisztrált Lovelace-erőforrások tájékoztató jellegű ellenőrzése:\n\n{card_status}\n\nA regisztrált erőforrás nem bizonyítja, hogy a böngésző be is töltötte. Telepítse a hiányzó kártyákat a Marketplace segítségével (HACS a Home Assistant 2026.11 előtt), és kövesse az erőforrásokra és az újraindításra vonatkozó útmutatást. Csak akkor regisztrálja kézzel a kártyákat JavaScript-modulként, ha ezt a YAML-erőforrásokhoz kifejezetten kérik. Ezután frissítse a böngészőt. Az irányítópult megjelenítés előtt elvégzi a végső böngészőoldali ellenőrzést.",
         "data": {
           "dashboard_cards_confirmed": "Ellenőriztem a szükséges irányítópult-kártyákat"
         }

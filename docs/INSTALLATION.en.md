@@ -44,6 +44,10 @@ Marketplace is built into Home Assistant; do not install legacy HACS on 2026.11 
 
 Home Assistant 2026.11 migrates existing HACS installations, including eligible custom repositories. Follow the [official migration guide](https://www.home-assistant.io/integrations/marketplace/). Keep SV Dashboard and its config entries in place. If the custom repository is missing after migration, reconnect GitHub if prompted and add its URL again; check installed version and update discovery. Do not delete history, change the integration domain or duplicate frontend resources.
 
+Marketplace retains the existing update entity IDs. For your own templates that enumerate the store, use `integration_entities('marketplace')` on Home Assistant 2026.11+ rather than `integration_entities('hacs')`. Restart requirements now appear in **Settings → System → Repairs**; an empty update entity `release_summary` is not proof that no restart is needed. SV Dashboard itself reads its installed package version and the Home Assistant resource registry, and does not read HACS private storage or call the removed `hacs/` WebSocket API.
+
+An owner-installed exact development candidate may differ from the latest published release shown by Marketplace. Keep the candidate's actual backend/frontend identity separate from store metadata. Do not use Update or Re-download to replace an acceptance candidate with a public release unless that version change is intended. Published stable/beta tags remain the supported route for external users.
+
 ## Migration from e-C3 Dashboard
 
 SV Dashboard uses the new Home Assistant domain `sv_dashboard`. It is a separate integration, not an in-place rename of `e_c3_dashboard`.
@@ -67,6 +71,8 @@ SV Dashboard registers one package-owned Lovelace resource:
 ```
 
 The dashboard strategy and bundled custom cards are internal ES modules loaded through this entry point. Do not manually register individual package modules.
+
+Marketplace serves the four external dashboard-card dependencies from `/local/community/`. Existing `/hacsfiles/` aliases continue to work. Follow Home Assistant's repair guidance for YAML resources; edit an existing YAML entry if needed rather than adding a second registration. SV's preflight accepts both prefixes and checks registered JavaScript-module resources. Its own `/sv_dashboard/frontend.js?v=<version>` is served by this integration and must not be moved to `/local/community/` or registered twice. Registered resources and cards actually loaded by the browser are separate checks.
 
 After a frontend update, restart/reload Home Assistant when required and hard-refresh the browser or fully reopen the mobile app if it still serves an older module graph.
 
@@ -165,6 +171,8 @@ Check Recorder retention and include filters. SV Dashboard cannot recreate Recor
 ## Updating
 
 Install updates through **Settings → Updates** / Marketplace on 2026.11+, or legacy HACS on older supported releases. Follow restart prompts and refresh browser/app cache after frontend changes.
+
+The optional local OAuth helper follows the **App store**, not Marketplace. It is a separate application and does not install or update SV Dashboard. If Stellantis Vehicles has an explicitly maintained local authentication patch, an ordinary Marketplace update can replace that integration's files: follow the patch's exact-version installation procedure before accepting another Vehicle release. SV does not manage or rewrite that patch.
 
 For public beta testing, enable the repository's **Pre-release** switch. The published [v0.7.3-beta.2](https://github.com/CaneTLOTW/sv_dashboard/releases/tag/v0.7.3-beta.2) is distinct from unpublished development candidates. Never install moving `develop` as an external update.
 

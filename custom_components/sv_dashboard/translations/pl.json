@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Wstępna kontrola kart panelu",
-        "description": "SV Dashboard wymaga Bubble Card, Button Card, ha-map-card i layout-card. Jest to orientacyjna kontrola zasobów Lovelace zarejestrowanych w Home Assistant:\n\n{card_status}\n\nZarejestrowany zasób nie oznacza, że przeglądarka go załadowała. Zainstaluj brakujące karty przez HACS, upewnij się, że każda jest zarejestrowana jako moduł JavaScript, uruchom ponownie Home Assistant i odśwież przeglądarkę. Panel wykonuje ostateczną kontrolę po stronie przeglądarki przed wyświetleniem.",
+        "description": "SV Dashboard wymaga Bubble Card, Button Card, ha-map-card i layout-card. Jest to orientacyjna kontrola zasobów Lovelace zarejestrowanych w Home Assistant:\n\n{card_status}\n\nZarejestrowany zasób nie oznacza, że przeglądarka go załadowała. Zainstaluj brakujące karty przez Marketplace (HACS przed Home Assistant 2026.11) i postępuj zgodnie z instrukcjami dotyczącymi zasobów i ponownego uruchomienia. Rejestruj karty ręcznie jako moduły JavaScript tylko wtedy, gdy jest to wyraźnie wymagane dla zasobów YAML. Następnie odśwież przeglądarkę. Panel wykonuje ostateczną kontrolę po stronie przeglądarki przed wyświetleniem.",
         "data": {
           "dashboard_cards_confirmed": "Sprawdziłem wymagane karty panelu"
         }

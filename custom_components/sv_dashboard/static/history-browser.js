@@ -1,6 +1,6 @@
 import { html, css, nothing } from "./vendor-lit.js?v=0.6.0-beta.7";
-import { textFor, localeFor } from "./i18n.js?v=0.7.3-beta.28";
-import { HISTORY_SCOPES, historyScopeRows, historyVisibleCount, nextHistoryCount, historyDay, validHistoryRange } from "./history-scope.js?v=0.7.3-beta.28";
+import { textFor, localeFor } from "./i18n.js?v=0.7.3-beta.29";
+import { HISTORY_SCOPES, historyScopeRows, historyVisibleCount, nextHistoryCount, historyDay, validHistoryRange } from "./history-scope.js?v=0.7.3-beta.29";
 export const historyBrowserStyles = css`
     ha-card { overflow: visible; }
     .history-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding:20px 16px 12px; color:var(--ha-card-header-color,var(--primary-text-color)); font-family:var(--ha-card-header-font-family,inherit); font-size:var(--ha-card-header-font-size,24px); font-weight:400; line-height:1.3; }

@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Verifica preliminare delle schede dashboard",
-        "description": "SV Dashboard richiede Bubble Card, Button Card, ha-map-card e layout-card. Questo è un controllo indicativo delle risorse Lovelace registrate in Home Assistant:\n\n{card_status}\n\nUna risorsa registrata non garantisce che il browser l'abbia caricata. Installa le schede mancanti con HACS, verifica che ciascuna sia registrata come modulo JavaScript, quindi riavvia Home Assistant e aggiorna il browser. La dashboard esegue il controllo finale lato browser prima del rendering.",
+        "description": "SV Dashboard richiede Bubble Card, Button Card, ha-map-card e layout-card. Questo è un controllo indicativo delle risorse Lovelace registrate in Home Assistant:\n\n{card_status}\n\nUna risorsa registrata non garantisce che il browser l'abbia caricata. Installa le schede mancanti tramite Marketplace (HACS prima di Home Assistant 2026.11) e segui le indicazioni sulle risorse e sul riavvio. Registra manualmente le schede come moduli JavaScript solo se espressamente richiesto per le risorse YAML. Poi aggiorna il browser. La dashboard esegue il controllo finale lato browser prima del rendering.",
         "data": {
           "dashboard_cards_confirmed": "Ho verificato le schede richieste per la dashboard"
         }

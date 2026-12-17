@@ -1,0 +1,15 @@
+{
+  "checked_on": "2026-12-17",
+  "status": "PREPARED_NOT_SUBMITTED",
+  "catalog_repository": "hacs/default",
+  "catalog_ref": "master",
+  "catalog_commit": "01c42f0df68f6a3660e3fea8cdeec6ad5079ef8a",
+  "catalog_file": "integration",
+  "source_blob_sha": "d186a4f413413b266e627d9663401362d5b054ba",
+  "source_entries": 6468,
+  "candidate_repository": "CaneTLOTW/sv_dashboard",
+  "previous_entry": "candrea77/ha-besmart",
+  "following_entry": "Cangos655/dynamic-tariff-check",
+  "proposed_entries": 6469,
+  "patch_sha256": "6b7969357572066ca129df654b08b566b1dde9ca82c3a804029bbb688c58ccbe"
+}

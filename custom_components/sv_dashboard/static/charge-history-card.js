@@ -1,9 +1,9 @@
 import { LitElement, html, css, nothing } from "./vendor-lit.js?v=0.6.0-beta.7";
-import { buildChargeCurve, buildChargeSessions, buildLocalChargeSessions, chargeSessionId, findChargeSession, groupPluggedChargeSessions, mergeChargeSessionEvidence, mergeChargeSessions, samePhysicalChargeSession, storedSocHistoryStates } from "./charge-history-core.js?v=0.7.3-beta.28";
-import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.28";
+import { buildChargeCurve, buildChargeSessions, buildLocalChargeSessions, chargeSessionId, findChargeSession, groupPluggedChargeSessions, mergeChargeSessionEvidence, mergeChargeSessions, samePhysicalChargeSession, storedSocHistoryStates } from "./charge-history-core.js?v=0.7.3-beta.29";
+import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.29";
 
-import { HistoryBrowser, historyBrowserStyles } from "./history-browser.js?v=0.7.3-beta.28";
-import { boundedHistorySelection } from "./history-scope.js?v=0.7.3-beta.28";
+import { HistoryBrowser, historyBrowserStyles } from "./history-browser.js?v=0.7.3-beta.29";
+import { boundedHistorySelection } from "./history-scope.js?v=0.7.3-beta.29";
 
 const SELECTION_QUERY_PARAM = "sv_charge";
 

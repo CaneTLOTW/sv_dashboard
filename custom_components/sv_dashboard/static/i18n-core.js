@@ -5,7 +5,7 @@
  * use this small package-owned catalog and honour the browser/UI language (or
  * an explicit card ``language`` option) without relying on global HA state.
  */
-import { EXTRA_FRONTEND_TEXT as WESTERN_TEXT } from "./i18n-extra-west.js?v=0.6.0-beta.7";
+import { EXTRA_FRONTEND_TEXT as WESTERN_TEXT } from "./i18n-extra-west.js?v=0.7.3-beta.29";
 import { EXTRA_FRONTEND_TEXT as NORTHERN_TEXT } from "./i18n-extra-north.js?v=0.6.0-beta.7";
 import { EXTRA_FRONTEND_TEXT as EASTERN_TEXT } from "./i18n-extra-east.js?v=0.6.0-beta.7";
 
@@ -236,7 +236,7 @@ export const FRONTEND_TEXT = {
       name: "SV Dashboard", description: "Vehicle dashboard for Stellantis Vehicles",
       setup: "Setup required", noVehicle: "No SV Dashboard vehicle is configured yet.",
       configure: "Set up SV Dashboard in Settings → Devices & services, then reopen this dashboard.",
-      dependencies: "Required dashboard cards are missing", install: "Install these HACS dependencies, restart Home Assistant, then refresh this page:",
+      dependencies: "Required dashboard cards are missing", install: "Install these dashboard cards through Marketplace (HACS before Home Assistant 2026.11), follow any restart prompt, then refresh this page:",
       status: "Connection and setup status", vehicle: "Vehicle", overview: "Overview", live: "Live", fuel: "Fuel", fuelRange: "Fuel range", fuelConsumption: "Fuel consumption",
       consumptionUsage: "Driving data & usage", quickActions: "Quick actions", chargingRange: "Charging & range", longTermStatistics: "Long-term statistics", longTermStatisticsIntro: "These charts use Home Assistant long-term statistics. Older hourly values remain available as long as the source entity provides a supported state class.", sohCapacityHistory: "SOH capacity", sohResistanceHistory: "SOH resistance", mileageHistory: "Odometer", drivenDistanceHistory: "Distance driven per month", consumptionHistory: "Average consumption (500 km)",
       chargeLimit: "Charging limit", chargeStart: "Charging start", highVoltageBattery: "High-voltage battery", lastCharge: "Last charge",
@@ -268,7 +268,7 @@ export const FRONTEND_TEXT = {
       name: "SV Dashboard", description: "Fahrzeug-Dashboard für Stellantis Vehicles",
       setup: "Einrichtung erforderlich", noVehicle: "Es ist noch kein SV Dashboard-Fahrzeug eingerichtet.",
       configure: "Richte SV Dashboard unter Einstellungen → Geräte & Dienste ein und öffne dieses Dashboard danach erneut.",
-      dependencies: "Erforderliche Dashboard-Karten fehlen", install: "Installiere diese HACS-Abhängigkeiten, starte Home Assistant neu und lade diese Seite anschließend neu:",
+      dependencies: "Erforderliche Dashboard-Karten fehlen", install: "Installiere diese Dashboard-Karten über den Marketplace (HACS vor Home Assistant 2026.11), folge einem eventuellen Neustarthinweis und lade diese Seite neu:",
       status: "Verbindungs- und Einrichtungsstatus", vehicle: "KFZ", overview: "Übersicht", live: "Live", fuel: "Kraftstoff", fuelRange: "Kraftstoffreichweite", fuelConsumption: "Kraftstoffverbrauch",
       consumptionUsage: "Fahrdaten & Nutzung", quickActions: "Schnellaktionen", chargingRange: "Laden & Reichweite", longTermStatistics: "Langzeitstatistik", longTermStatisticsIntro: "Diese Diagramme verwenden die Home-Assistant-Langzeitstatistik. Ältere Stundenwerte bleiben verfügbar, solange die Quell-Entity eine unterstützte state_class besitzt.", sohCapacityHistory: "SOH Kapazität", sohResistanceHistory: "SOH Widerstand", mileageHistory: "Kilometerstand", drivenDistanceHistory: "Gefahrene Strecke pro Monat", consumptionHistory: "Ø Verbrauch (500 km)",
       chargeLimit: "Ladelimit", chargeStart: "Ladebeginn", highVoltageBattery: "Hochvoltbatterie", lastCharge: "Letzte Ladung",
@@ -300,7 +300,7 @@ export const FRONTEND_TEXT = {
       name: "SV Dashboard", description: "Tableau de bord véhicule pour Stellantis Vehicles",
       setup: "Configuration requise", noVehicle: "Aucun véhicule SV Dashboard n’est encore configuré.",
       configure: "Configurez SV Dashboard dans Paramètres → Appareils et services, puis rouvrez ce tableau de bord.",
-      dependencies: "Des cartes requises sont manquantes", install: "Installez ces dépendances HACS, redémarrez Home Assistant puis actualisez cette page :",
+      dependencies: "Des cartes requises sont manquantes", install: "Installez ces cartes via le Marketplace (HACS avant Home Assistant 2026.11), suivez toute demande de redémarrage, puis actualisez cette page :",
       status: "État de la connexion et de la configuration", vehicle: "Véhicule", overview: "Vue d’ensemble", live: "En direct", fuel: "Carburant", fuelRange: "Autonomie carburant", fuelConsumption: "Consommation carburant",
       consumptionUsage: "Consommation et utilisation", quickActions: "Actions rapides", chargingRange: "Recharge et autonomie", longTermStatistics: "Statistiques à long terme", longTermStatisticsIntro: "Ces graphiques utilisent les statistiques à long terme de Home Assistant. Les anciennes valeurs horaires restent disponibles tant que l’entité source fournit une state_class prise en charge.", sohCapacityHistory: "Capacité SOH", sohResistanceHistory: "Résistance SOH", mileageHistory: "Compteur kilométrique", drivenDistanceHistory: "Distance parcourue par mois", consumptionHistory: "Consommation moyenne (500 km)",
       chargeLimit: "Limite de charge", chargeStart: "Début de recharge", highVoltageBattery: "Batterie haute tension", lastCharge: "Dernière recharge",

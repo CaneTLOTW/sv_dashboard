@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Koontinäyttökorttien esitarkistus",
-        "description": "SV Dashboard tarvitsee Bubble Card-, Button Card-, ha-map-card- ja layout-card-kortit. Tämä on suuntaa-antava tarkistus Home Assistantiin rekisteröidyistä Lovelace-resursseista:\n\n{card_status}\n\nRekisteröity resurssi ei takaa, että selain on ladannut sen. Asenna puuttuvat kortit HACSilla, varmista että jokainen on rekisteröity JavaScript-moduulina, käynnistä Home Assistant uudelleen ja päivitä selain. Koontinäyttö tekee lopullisen selainpuolen tarkistuksen ennen näyttämistä.",
+        "description": "SV Dashboard tarvitsee Bubble Card-, Button Card-, ha-map-card- ja layout-card-kortit. Tämä on suuntaa-antava tarkistus Home Assistantiin rekisteröidyistä Lovelace-resursseista:\n\n{card_status}\n\nRekisteröity resurssi ei takaa, että selain on ladannut sen. Asenna puuttuvat kortit Marketplacen kautta (HACS ennen Home Assistant 2026.11 -versiota) ja noudata resursseja ja uudelleenkäynnistystä koskevia ohjeita. Rekisteröi kortit käsin JavaScript-moduuleina vain, jos sitä nimenomaisesti vaaditaan YAML-resursseille. Päivitä sitten selain. Koontinäyttö tekee lopullisen selainpuolen tarkistuksen ennen näyttämistä.",
         "data": {
           "dashboard_cards_confirmed": "Olen tarkistanut vaaditut koontinäyttökortit"
         }

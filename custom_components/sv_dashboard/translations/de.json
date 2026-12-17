@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Prüfung der Dashboard-Karten",
-        "description": "SV Dashboard benötigt Bubble Card, Button Card, ha-map-card und layout-card. Dies ist eine bestmögliche Prüfung der in Home Assistant registrierten Lovelace-Ressourcen:\n\n{card_status}\n\nEine registrierte Ressource beweist noch nicht, dass der Browser sie geladen hat. Installiere fehlende Karten über HACS, registriere jede als JavaScript-Modul, starte Home Assistant neu und lade den Browser neu. Das Dashboard führt vor dem Rendern die endgültige Browser-Prüfung durch.",
+        "description": "SV Dashboard benötigt Bubble Card, Button Card, ha-map-card und layout-card. Dies ist eine bestmögliche Prüfung der in Home Assistant registrierten Lovelace-Ressourcen:\n\n{card_status}\n\nEine registrierte Ressource beweist noch nicht, dass der Browser sie geladen hat. Installiere fehlende Karten über den Marketplace (HACS vor Home Assistant 2026.11) und folge den angezeigten Ressourcen- und Neustarthinweisen. Registriere Karten nur dann manuell als JavaScript-Modul, wenn dies für YAML-Ressourcen ausdrücklich verlangt wird. Lade anschließend den Browser neu. Das Dashboard führt vor dem Rendern die endgültige Browser-Prüfung durch.",
         "data": {
           "dashboard_cards_confirmed": "Ich habe die erforderlichen Dashboard-Karten geprüft"
         }

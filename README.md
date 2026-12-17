@@ -4,7 +4,7 @@
 
 SV Dashboard is a community integration distributed through Home Assistant Marketplace (2026.11+) or legacy HACS (2026.5–2026.10) that builds a vehicle-focused Home Assistant dashboard on top of [Stellantis Vehicles](https://github.com/andreadegiovine/homeassistant-stellantis-vehicles).
 
-> **Current stable release: [v0.7.2](https://github.com/CaneTLOTW/sv_dashboard/releases/tag/v0.7.2).** Restores evidence-qualified server SOC / historical-capacity energy estimates when a completed trip's upstream electric consumption is zero, while preserving the matched-local estimates recovered in v0.7.1. Owner Home Assistant validation: 161 canonical trips, 116 existing local SOC estimates preserved and four additional server-SOC fallbacks. All reconstructed kWh are identified as estimates. The separate live-charging-state/curve issue remains open in [#127](https://github.com/CaneTLOTW/sv_dashboard/issues/127).
+> **Current stable release: [v0.7.2](https://github.com/CaneTLOTW/sv_dashboard/releases/tag/v0.7.2).** Restores evidence-qualified server SOC / historical-capacity energy estimates when a completed trip's upstream electric consumption is zero, while preserving the matched-local estimates recovered in v0.7.1. Owner Home Assistant validation: 161 canonical trips, 116 existing local SOC estimates preserved and four additional server-SOC fallbacks. All reconstructed kWh are identified as estimates. The remaining live-charging-state/curve evidence is retained in the consolidated [#134](https://github.com/CaneTLOTW/sv_dashboard/issues/134).
 
 [![Open SV Dashboard in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=CaneTLOTW&repository=sv_dashboard&category=integration)
 
@@ -21,6 +21,8 @@ Install this repository as an **Integration**, not as a standalone Lovelace-card
 **Public beta:** [v0.7.3-beta.2](https://github.com/CaneTLOTW/sv_dashboard/releases/tag/v0.7.3-beta.2). Enable the repository’s **Pre-release** switch in Marketplace or legacy HACS to receive published beta releases. Use the exact published tag, not a moving branch. Development candidates are not automatically public releases.
 
 Existing HACS installations migrate through Home Assistant's Marketplace migration when upgrading to 2026.11. Do not remove the SV Dashboard integration or manually replace its configuration to migrate the store. See the [official Marketplace guide](https://www.home-assistant.io/integrations/marketplace/).
+
+Marketplace manages integrations and dashboard cards. The separate local Stellantis OAuth helper is a Home Assistant **App**, installed through the App store on Home Assistant OS. It is not part of this integration package or a Marketplace prerequisite. The shared `hacs.json` filename and the HACS validation action remain valid for Marketplace publishing; see [Marketplace distribution](docs/MARKETPLACE_DISTRIBUTION.md).
 
 HACS has previously generated malformed release links lacking GitHub's required `/tag/` segment. A broken external link does not itself prove that HACS installation failed; use the canonical release link above. Historical reference: [#41](https://github.com/CaneTLOTW/sv_dashboard/issues/41).
 
@@ -228,6 +230,7 @@ SV Dashboard is an independent community project and is not affiliated with or e
 ## Documentation
 
 - [Installation](docs/INSTALLATION.en.md)
+- [Marketplace distribution and catalog submission](docs/MARKETPLACE_DISTRIBUTION.md)
 - [Vehicle validation guide](docs/VEHICLE_VALIDATION.en.md)
 - [Vehicle capability evidence matrix](docs/VEHICLE_CAPABILITY_MATRIX.md)
 - [beta.40 owner + DS N°4 acceptance scope](docs/BETA40_TEST_SCOPE.md)

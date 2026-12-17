@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Predhodno preverjanje kart nadzorne plošče",
-        "description": "SV Dashboard zahteva Bubble Card, Button Card, ha-map-card in layout-card. To je okvirno preverjanje virov Lovelace, registriranih v Home Assistant:\n\n{card_status}\n\nRegistriran vir še ne pomeni, da ga je brskalnik naložil. Manjkajoče kartice namestite prek HACS, preverite, da je vsaka registrirana kot modul JavaScript, nato ponovno zaženite Home Assistant in osvežite brskalnik. Nadzorna plošča pred prikazom izvede končno preverjanje v brskalniku.",
+        "description": "SV Dashboard zahteva Bubble Card, Button Card, ha-map-card in layout-card. To je okvirno preverjanje virov Lovelace, registriranih v Home Assistant:\n\n{card_status}\n\nRegistriran vir še ne pomeni, da ga je brskalnik naložil. Manjkajoče kartice namestite prek Marketplace (HACS pred Home Assistant 2026.11) in sledite navodilom za vire in ponovni zagon. Kartice ročno registrirajte kot module JavaScript le, če je to izrecno zahtevano za vire YAML. Nato osvežite brskalnik. Nadzorna plošča pred prikazom izvede končno preverjanje v brskalniku.",
         "data": {
           "dashboard_cards_confirmed": "Pregledal sem zahtevane kartice nadzorne plošče"
         }

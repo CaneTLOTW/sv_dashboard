@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Verificare preliminară a cardurilor tabloului de bord",
-        "description": "SV Dashboard necesită Bubble Card, Button Card, ha-map-card și layout-card. Aceasta este o verificare orientativă a resurselor Lovelace înregistrate în Home Assistant:\n\n{card_status}\n\nO resursă înregistrată nu înseamnă că browserul a încărcat-o. Instalați cardurile lipsă cu HACS, asigurați-vă că fiecare este înregistrat ca modul JavaScript, apoi reporniți Home Assistant și reîmprospătați browserul. Tabloul de bord efectuează verificarea finală în browser înainte de afișare.",
+        "description": "SV Dashboard necesită Bubble Card, Button Card, ha-map-card și layout-card. Aceasta este o verificare orientativă a resurselor Lovelace înregistrate în Home Assistant:\n\n{card_status}\n\nO resursă înregistrată nu înseamnă că browserul a încărcat-o. Instalați cardurile lipsă prin Marketplace (HACS înainte de Home Assistant 2026.11) și urmați indicațiile privind resursele și repornirea. Înregistrați manual cardurile ca module JavaScript numai dacă acest lucru este solicitat explicit pentru resursele YAML. Apoi reîmprospătați browserul. Tabloul de bord efectuează verificarea finală în browser înainte de afișare.",
         "data": {
           "dashboard_cards_confirmed": "Am verificat cardurile necesare ale tabloului de bord"
         }

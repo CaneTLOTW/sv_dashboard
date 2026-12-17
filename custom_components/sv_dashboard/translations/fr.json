@@ -4,7 +4,7 @@
     "step": {
       "dashboard_cards": {
         "title": "Vérification des cartes du tableau de bord",
-        "description": "SV Dashboard nécessite Bubble Card, Button Card, ha-map-card et layout-card. Cette vérification des ressources Lovelace enregistrées par Home Assistant est indicative :\n\n{card_status}\n\nUne ressource enregistrée ne prouve pas qu’elle a été chargée par le navigateur. Installez les cartes manquantes avec HACS, vérifiez que chacune est enregistrée comme module JavaScript, puis redémarrez Home Assistant et actualisez le navigateur. Le tableau de bord effectue la vérification finale côté navigateur avant l’affichage.",
+        "description": "SV Dashboard nécessite Bubble Card, Button Card, ha-map-card et layout-card. Cette vérification des ressources Lovelace enregistrées par Home Assistant est indicative :\n\n{card_status}\n\nUne ressource enregistrée ne prouve pas qu’elle a été chargée par le navigateur. Installez les cartes manquantes via le Marketplace (HACS avant Home Assistant 2026.11) et suivez les indications concernant les ressources et le redémarrage. Enregistrez les cartes manuellement comme modules JavaScript uniquement si cela est explicitement demandé pour les ressources YAML. Actualisez ensuite le navigateur. Le tableau de bord effectue la vérification finale côté navigateur avant l’affichage.",
         "data": {
           "dashboard_cards_confirmed": "J’ai vérifié les cartes requises pour le tableau de bord"
         }
