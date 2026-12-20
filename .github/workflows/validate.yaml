@@ -35,6 +35,7 @@ jobs:
 
       - name: Run history and upstream compatibility contract tests
         run: |
+          python3 tests/dashboard_recovery_test.py
           python3 tests/server_history_transport_test.py
           python3 tests/upstream_vehicle_resolution_test.py
           python3 tests/canonical_mileage_test.py

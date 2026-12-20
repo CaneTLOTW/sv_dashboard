@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.3-beta.30 — persistent dashboard registration and recovery
+
+- Share Home Assistant's existing Lovelace dashboard collection for creation and metadata updates. Independent collection instances could overwrite each other's delayed whole-catalog writes when several vehicle dashboards were configured.
+- Check the saved dashboard registration instead of treating the onboarding marker as proof that the page still exists. Recover a package-owned missing page at its existing URL while preserving surviving layouts, vehicle targeting and unrelated dashboards. Serialize SV setup across vehicles.
+- Preserve known sidebar/admin restrictions. If an old marker has no visibility snapshot and the entire catalog entry has disappeared, recover with administrator access until the operator explicitly changes it in Settings → Dashboards. Leave conflicting routes, other strategies and user-managed dashboards untouched.
+- Add offline behavioral regression coverage and document the narrow Core compatibility adapter in [Dashboard registration and recovery](docs/DASHBOARD_RECOVERY.md). Candidate only: real Home Assistant restart/browser acceptance remains required before publication. Internal frontend modules are unchanged and retain their existing content cache keys.
+
 ## 0.7.3-beta.29 — Marketplace distribution and setup guidance
 
 - Use Marketplace in the dependency/setup instructions in all 18 supported languages, with the correct HACS fallback for Home Assistant versions before 2026.11. Refresh the frontend and changed translation-module cache keys together.

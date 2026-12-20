@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
 from typing import Any
 
-from homeassistant.components import frontend
+from homeassistant.components import frontend, websocket_api
 from homeassistant.components.lovelace import dashboard as lovelace_dashboard
-from homeassistant.components.lovelace.const import LOVELACE_DATA, MODE_STORAGE
+from homeassistant.components.lovelace.const import (
+    LOVELACE_DATA,
+    MODE_STORAGE,
+    ConfigNotFound,
+)
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
@@ -24,6 +30,8 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+_DASHBOARD_LOCK_KEY = f"{DOMAIN}_dashboard_lock"
+_METADATA_KEYS = ("title", "icon", "show_in_sidebar", "require_admin")
 
 _BRAND_BY_MANUFACTURER = {
     "mycitroen": "Citroën",
@@ -112,18 +120,96 @@ def dashboard_icon_for_entry(hass, entry) -> str:
     )
 
 
-def _available_dashboard_url_path(hass, entry, *, ignore: str | None = None) -> str:
+def _dashboard_lock(hass) -> asyncio.Lock:
+    """Serialize SV setup and metadata changes across all vehicle entries."""
+    return hass.data.setdefault(_DASHBOARD_LOCK_KEY, asyncio.Lock())
+
+
+def _native_dashboard_collection(hass):
+    """Get Core's existing catalog, never create a second whole-catalog writer.
+
+    Lovelace does not expose a public collection getter. Its registered list
+    handler retains the native collection owner on supported Core versions.
+    Keep this compatibility adapter narrow and fail closed if Core changes it.
+    The handler is not invoked, and the collection must not be reloaded.
+    """
+    registration = hass.data.get(websocket_api.DOMAIN, {}).get(
+        "lovelace/dashboards/list"
+    )
+    if not isinstance(registration, (tuple, list)) or not registration:
+        return None
+    owner = getattr(registration[0], "__self__", None)
+    if not isinstance(owner, lovelace_dashboard.DashboardsCollectionWebSocket):
+        return None
+    collection = getattr(owner, "storage_collection", None)
+    if not isinstance(collection, lovelace_dashboard.DashboardsCollection):
+        return None
+    return collection
+
+
+def _safe_storage_path(value: Any) -> bool:
+    """Reject corrupt marker paths before they can select a storage key."""
+    return isinstance(value, str) and bool(
+        re.fullmatch(r"[a-z0-9][a-z0-9_-]*", value)
+    )
+
+
+def _catalog_item(dashboards, url_path: str) -> dict[str, Any] | None:
+    return next(
+        (item for item in dashboards.async_items() if item.get("url_path") == url_path),
+        None,
+    )
+
+
+def _compatible_panel(hass, url_path: str) -> bool:
+    """An occupied route must belong to a storage-mode Lovelace panel."""
+    panel = hass.data.get(frontend.DATA_PANELS, {}).get(url_path)
+    return panel is None or (
+        panel.component_name == "lovelace"
+        and isinstance(panel.config, dict)
+        and panel.config.get("mode") == MODE_STORAGE
+    )
+
+
+def _registration_unchanged(hass, dashboards, item, runtime) -> bool:
+    """Recheck native UI changes after a payload/marker read has yielded."""
+    url_path = item["url_path"]
+    current_runtime = hass.data[LOVELACE_DATA].dashboards.get(url_path)
+    return (
+        _catalog_item(dashboards, url_path) == item
+        and (current_runtime is None or current_runtime is runtime)
+        and _compatible_panel(hass, url_path)
+    )
+
+
+def _configuration_kind(config: Any, entry_id: str) -> str | None:
+    """Classify an owned payload without taking over a different strategy."""
+    if not isinstance(config, dict):
+        return None
+    if "strategy" not in config:
+        return "custom" if isinstance(config.get("views"), list) else None
+    strategy = config["strategy"]
+    if (
+        isinstance(strategy, dict)
+        and strategy.get("type")
+        in {AUTO_DASHBOARD_STRATEGY, LEGACY_AUTO_DASHBOARD_STRATEGY}
+        and strategy.get("entry_id") == entry_id
+    ):
+        return "generated"
+    return None
+
+
+def _available_dashboard_url_path(hass, entry, dashboards) -> str:
     """Return the first free stable brand path without touching user panels."""
     lovelace = hass.data.get(LOVELACE_DATA)
     base = _dashboard_url_base_for_entry(hass, entry)
     candidate = base
     suffix = 2
     while (
-        candidate != ignore
-        and (
-            (lovelace is not None and candidate in lovelace.dashboards)
-            or frontend.async_panel_exists(hass, candidate)
-        )
+        (lovelace is not None and candidate in lovelace.dashboards)
+        or frontend.async_panel_exists(hass, candidate)
+        or _catalog_item(dashboards, candidate) is not None
+        or any(item["id"] == slugify(candidate) for item in dashboards.async_items())
     ):
         candidate = f"{base}-{suffix}"
         suffix += 1
@@ -132,7 +218,8 @@ def _available_dashboard_url_path(hass, entry, *, ignore: str | None = None) -> 
 
 async def async_remove_dashboard_marker(hass, entry_id: str) -> None:
     """Delete only the package's onboarding marker, never a user dashboard."""
-    await _store(hass, entry_id).async_remove()
+    async with _dashboard_lock(hass):
+        await _store(hass, entry_id).async_remove()
 
 
 async def _async_matching_strategy_url_path(hass, entry_id: str) -> str | None:
@@ -142,12 +229,17 @@ async def _async_matching_strategy_url_path(hass, entry_id: str) -> str | None:
         return None
 
     package_entry_count = len(hass.config_entries.async_entries(DOMAIN))
-    for url_path, dashboard in lovelace.dashboards.items():
-        if not isinstance(url_path, str):
+    for url_path, dashboard in list(lovelace.dashboards.items()):
+        if (
+            not isinstance(url_path, str)
+            or not frontend.async_panel_exists(hass, url_path)
+        ):
             continue
         try:
             dashboard_config = await dashboard.async_load(False)
         except HomeAssistantError:
+            continue
+        if not isinstance(dashboard_config, dict):
             continue
         strategy = dashboard_config.get("strategy")
         if not isinstance(strategy, dict) or strategy.get("type") not in {
@@ -163,173 +255,270 @@ async def _async_matching_strategy_url_path(hass, entry_id: str) -> str | None:
     return None
 
 
-async def _async_repair_legacy_generated_dashboard(hass, entry, marker: dict[str, Any]) -> None:
-    """Correct only the package-created legacy strategy configuration."""
-    url_path = marker.get("url_path")
-    lovelace = hass.data.get(LOVELACE_DATA)
-    if not isinstance(url_path, str) or lovelace is None:
-        return
-    dashboard_config = lovelace.dashboards.get(url_path)
-    if dashboard_config is None:
-        return
-    try:
-        config = await dashboard_config.async_load(False)
-    except HomeAssistantError:
-        return
-    strategy = config.get("strategy")
-    if not isinstance(strategy, dict):
-        return
-    if (
-        strategy.get("type") != LEGACY_AUTO_DASHBOARD_STRATEGY
-        or strategy.get("entry_id") != entry.entry_id
-    ):
-        return
-    await dashboard_config.async_save(
-        {**config, "strategy": {**strategy, "type": AUTO_DASHBOARD_STRATEGY}}
-    )
-    _LOGGER.info("Repaired the SV Dashboard strategy at /%s", url_path)
+async def _async_save_marker(hass, entry, marker, item) -> None:
+    """Remember ownership and visibility without changing the catalog payload."""
+    updated = {
+        **marker,
+        "handled": True,
+        "url_path": item["url_path"],
+        "dashboard_id": item["id"],
+        "metadata": {key: item[key] for key in _METADATA_KEYS if key in item},
+    }
+    if updated != marker:
+        await _store(hass, entry.entry_id).async_save(updated)
+        marker.clear()
+        marker.update(updated)
 
 
+def _recovery_metadata(hass, entry, marker, *, recovering: bool) -> dict[str, Any]:
+    """Restore known flags; do not broaden unknown legacy access restrictions."""
+    remembered = marker.get("metadata")
+    remembered = remembered if isinstance(remembered, dict) else {}
+    return {
+        "title": remembered.get("title") or dashboard_title_for_entry(hass, entry),
+        "icon": remembered.get("icon") or dashboard_icon_for_entry(hass, entry),
+        "show_in_sidebar": (
+            remembered["show_in_sidebar"]
+            if isinstance(remembered.get("show_in_sidebar"), bool)
+            else True
+        ),
+        "require_admin": (
+            remembered["require_admin"]
+            if isinstance(remembered.get("require_admin"), bool)
+            else recovering
+        ),
+    }
 
-async def _async_sync_generated_dashboard_metadata(
-    hass, entry, marker: dict[str, Any]
-) -> None:
-    """Update only metadata of a dashboard proven to be package-created.
 
-    The marker contains the exact URL path created by this integration. A
-    marker with only ``reason=existing_strategy`` deliberately has no URL path
-    and is never touched, because that dashboard may be user-managed.
+async def _async_owned_dashboard(hass, entry, marker, dashboards, *, recovering: bool):
+    """Ensure an owned catalog item, payload and panel agree at the saved URL.
+
+    Catalog entries and dashboard payloads are stored separately. In particular,
+    a missing catalog entry is not permission to overwrite an orphaned payload.
+    Only a genuinely absent payload gets the initial strategy configuration.
     """
     url_path = marker.get("url_path")
-    lovelace = hass.data.get(LOVELACE_DATA)
-    if not isinstance(url_path, str) or lovelace is None:
-        return
+    if not _safe_storage_path(url_path):
+        _LOGGER.warning("Invalid saved dashboard path; automatic recovery skipped")
+        return None
+    if not _compatible_panel(hass, url_path):
+        _LOGGER.warning("Dashboard route /%s belongs to another panel; left unchanged", url_path)
+        return None
 
-    dashboard_config = lovelace.dashboards.get(url_path)
-    if dashboard_config is None or not isinstance(dashboard_config.config, dict):
-        return
-
-    desired_title = dashboard_title_for_entry(hass, entry)
-    desired_icon = dashboard_icon_for_entry(hass, entry)
-    current = dashboard_config.config
-    if current.get("title") == desired_title and current.get("icon") == desired_icon:
-        return
-
-    dashboards = lovelace_dashboard.DashboardsCollection(hass)
-    await dashboards.async_load()
-    item = next(
-        (candidate for candidate in dashboards.async_items() if candidate.get("url_path") == url_path),
-        None,
-    )
+    lovelace = hass.data[LOVELACE_DATA]
+    item = _catalog_item(dashboards, url_path)
+    runtime = lovelace.dashboards.get(url_path)
     if item is None:
-        return
+        # A running dashboard without a native catalog item may still be owned
+        # by a legacy writer. Never unregister a live panel to force a create.
+        if runtime is not None or frontend.async_panel_exists(hass, url_path):
+            _LOGGER.warning("Dashboard /%s has no native catalog entry; recovery deferred", url_path)
+            return None
+        expected_id = slugify(url_path)
+        saved_id = marker.get("dashboard_id", expected_id)
+        if saved_id != expected_id or any(
+            candidate["id"] == expected_id for candidate in dashboards.async_items()
+        ):
+            _LOGGER.warning("Dashboard storage identity conflict at /%s; left unchanged", url_path)
+            return None
+        metadata = _recovery_metadata(hass, entry, marker, recovering=recovering)
+        proposed = {**metadata, "url_path": url_path}
+        probe = lovelace_dashboard.LovelaceStorage(
+            hass, {**proposed, "id": expected_id}
+        )
+        try:
+            config = await probe.async_load(False)
+        except ConfigNotFound:
+            config = None
+        else:
+            if not recovering or _configuration_kind(config, entry.entry_id) is None:
+                _LOGGER.warning("Existing dashboard payload at /%s is not owned by this entry", url_path)
+                return None
+        # The payload read yields. Core's UI may have claimed this identity
+        # meanwhile, so check the live collection again before creating.
+        if (
+            _catalog_item(dashboards, url_path) is not None
+            or any(candidate["id"] == expected_id for candidate in dashboards.async_items())
+            or url_path in lovelace.dashboards
+            or frontend.async_panel_exists(hass, url_path)
+        ):
+            _LOGGER.warning("Dashboard /%s changed during recovery; retry on reload", url_path)
+            return None
+        item = await dashboards.async_create_item(proposed)
+        runtime = lovelace.dashboards.get(url_path)
+        if item["id"] != expected_id or not isinstance(
+            runtime, lovelace_dashboard.LovelaceStorage
+        ):
+            _LOGGER.warning("Core did not register the expected dashboard at /%s", url_path)
+            return None
+        # Persist ownership before initializing the payload so a failed save can
+        # be retried without creating a duplicate at a different URL.
+        await _async_save_marker(hass, entry, marker, item)
+        _LOGGER.info("%s SV dashboard catalog entry at /%s", "Restored" if recovering else "Created", url_path)
+    else:
+        saved_id = marker.get("dashboard_id", item["id"])
+        if saved_id != item["id"] or not _safe_storage_path(item["id"]):
+            _LOGGER.warning("Dashboard storage identity changed at /%s; left unchanged", url_path)
+            return None
+        if item.get("mode", MODE_STORAGE) != MODE_STORAGE:
+            return None
+        if runtime is not None and (
+            not isinstance(runtime, lovelace_dashboard.LovelaceStorage)
+            or not isinstance(runtime.config, dict)
+            or runtime.config.get("id") != item["id"]
+        ):
+            _LOGGER.warning("Dashboard runtime conflict at /%s; left unchanged", url_path)
+            return None
+        if runtime is None:
+            runtime = lovelace_dashboard.LovelaceStorage(hass, item)
 
-    updated = await dashboards.async_update_item(
-        item["id"], {"title": desired_title, "icon": desired_icon}
-    )
-
-    # This local collection instance is intentionally not wired to Lovelace's
-    # setup listener. Mirror the core listener's runtime side effects so the
-    # sidebar title changes immediately, without changing url_path/config data.
-    dashboard_config.config = updated
-    frontend.async_register_built_in_panel(
-        hass,
-        "lovelace",
-        frontend_url_path=url_path,
-        require_admin=updated["require_admin"],
-        show_in_sidebar=updated["show_in_sidebar"],
-        sidebar_title=updated["title"],
-        sidebar_icon=updated.get("icon", "mdi:lovelace"),
-        config={"mode": MODE_STORAGE},
-        update=True,
-    )
-    _LOGGER.info("Updated dashboard title at /%s to %s", url_path, desired_title)
-
-
-async def async_sync_generated_dashboard_metadata(hass) -> None:
-    """Synchronize visible titles for all package-created vehicle dashboards."""
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        marker = await _store(hass, entry.entry_id).async_load() or {}
-        await _async_sync_generated_dashboard_metadata(hass, entry, marker)
-
-
-async def async_ensure_dashboard(hass, entry) -> str | None:
-    """Create/migrate one package dashboard and return its actual URL path."""
-    marker_store = _store(hass, entry.entry_id)
-    marker = await marker_store.async_load() or {}
-    if marker.get("handled"):
-        await _async_repair_legacy_generated_dashboard(hass, entry, marker)
-        await async_sync_generated_dashboard_metadata(hass)
-        url_path = marker.get("url_path")
-        if isinstance(url_path, str):
-            return url_path
-        return await _async_matching_strategy_url_path(hass, entry.entry_id)
-
-    lovelace = hass.data.get(LOVELACE_DATA)
-    if lovelace is None:
-        _LOGGER.warning("Lovelace is not ready; dashboard was not created yet")
+    try:
+        config = await runtime.async_load(False)
+    except ConfigNotFound:
+        config = None
+    if not _registration_unchanged(hass, dashboards, item, runtime):
+        _LOGGER.warning("Dashboard /%s changed while being checked; left unchanged", url_path)
+        return None
+    if config is not None and _configuration_kind(config, entry.entry_id) is None:
+        _LOGGER.warning("Dashboard /%s now has another strategy or vehicle; left unchanged", url_path)
         return None
 
-    matching_url_path = await _async_matching_strategy_url_path(
-        hass, entry.entry_id
-    )
-    if matching_url_path is not None:
-        await marker_store.async_save(
-            {
-                "handled": True,
-                "reason": "existing_strategy",
-                "navigation_url_path": matching_url_path,
-            }
-        )
-        await async_sync_generated_dashboard_metadata(hass)
-        return matching_url_path
-
-    url_path = _available_dashboard_url_path(hass, entry)
-    title = dashboard_title_for_entry(hass, entry)
-    icon = dashboard_icon_for_entry(hass, entry)
-
-    dashboards = lovelace_dashboard.DashboardsCollection(hass)
-    await dashboards.async_load()
-    try:
-        item = await dashboards.async_create_item(
-            {
-                "title": title,
-                "icon": icon,
-                "show_in_sidebar": True,
-                "require_admin": False,
-                "url_path": url_path,
-            }
-        )
-    except HomeAssistantError:
-        _LOGGER.exception("Could not create the dashboard storage entry")
-        return None
-
-    dashboard_config = lovelace_dashboard.LovelaceStorage(hass, item)
-    try:
-        await dashboard_config.async_save(
-            {
-                "strategy": {
-                    "type": AUTO_DASHBOARD_STRATEGY,
-                    "entry_id": entry.entry_id,
-                }
-            }
-        )
-        lovelace.dashboards[url_path] = dashboard_config
+    # Rebind a missing runtime object only after its payload has been checked.
+    if url_path not in lovelace.dashboards:
+        lovelace.dashboards[url_path] = runtime
+    if not frontend.async_panel_exists(hass, url_path):
         frontend.async_register_built_in_panel(
             hass,
             "lovelace",
             frontend_url_path=url_path,
-            require_admin=False,
-            show_in_sidebar=True,
-            sidebar_title=title,
-            sidebar_icon=icon,
+            require_admin=item["require_admin"],
+            show_in_sidebar=item["show_in_sidebar"],
+            sidebar_title=item["title"],
+            sidebar_icon=item.get("icon", "mdi:lovelace"),
             config={"mode": MODE_STORAGE},
         )
-    except (HomeAssistantError, ValueError):
-        _LOGGER.exception("Could not register the dashboard panel")
+    await _async_save_marker(hass, entry, marker, item)
+    # Marker persistence yields to the native UI. Read the current payload
+    # again before seeding or migrating; a user may have edited it meanwhile.
+    try:
+        config = await runtime.async_load(False)
+    except ConfigNotFound:
+        config = None
+    if not _registration_unchanged(hass, dashboards, item, runtime):
         return None
-
-    await marker_store.async_save({"handled": True, "url_path": url_path})
-    await async_sync_generated_dashboard_metadata(hass)
-    _LOGGER.info("Created dashboard at /%s for %s", url_path, entry.title)
+    if config is not None and _configuration_kind(config, entry.entry_id) is None:
+        return None
+    if config is None:
+        await runtime.async_save(
+            {"strategy": {"type": AUTO_DASHBOARD_STRATEGY, "entry_id": entry.entry_id}}
+        )
+    elif _configuration_kind(config, entry.entry_id) == "generated":
+        strategy = config["strategy"]
+        if strategy["type"] == LEGACY_AUTO_DASHBOARD_STRATEGY:
+            await runtime.async_save(
+                {**config, "strategy": {**strategy, "type": AUTO_DASHBOARD_STRATEGY}}
+            )
+            _LOGGER.info("Repaired the SV Dashboard strategy at /%s", url_path)
     return url_path
+
+
+async def _async_sync_generated_dashboard_metadata(hass, entry, marker, dashboards) -> None:
+    """Update only a proven owned strategy using Core's existing collection."""
+    url_path = marker.get("url_path")
+    lovelace = hass.data.get(LOVELACE_DATA)
+    if not _safe_storage_path(url_path) or lovelace is None:
+        return
+    if not _compatible_panel(hass, url_path):
+        return
+    item = _catalog_item(dashboards, url_path)
+    runtime = lovelace.dashboards.get(url_path)
+    if (
+        item is None
+        or not isinstance(runtime, lovelace_dashboard.LovelaceStorage)
+        or not isinstance(runtime.config, dict)
+        or runtime.config.get("id") != item["id"]
+        or marker.get("dashboard_id", item["id"]) != item["id"]
+    ):
+        return
+    try:
+        config = await runtime.async_load(False)
+    except HomeAssistantError:
+        return
+    if not _registration_unchanged(hass, dashboards, item, runtime):
+        return
+    if _configuration_kind(config, entry.entry_id) != "generated":
+        return
+
+    desired_title = dashboard_title_for_entry(hass, entry)
+    desired_icon = dashboard_icon_for_entry(hass, entry)
+    if item.get("title") != desired_title or item.get("icon") != desired_icon:
+        item = await dashboards.async_update_item(
+            item["id"], {"title": desired_title, "icon": desired_icon}
+        )
+        _LOGGER.info("Updated dashboard title at /%s to %s", url_path, desired_title)
+    await _async_save_marker(hass, entry, marker, item)
+
+
+async def _async_sync_all_metadata(hass, dashboards) -> None:
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        marker = await _store(hass, entry.entry_id).async_load() or {}
+        await _async_sync_generated_dashboard_metadata(hass, entry, marker, dashboards)
+
+
+async def async_sync_generated_dashboard_metadata(hass) -> None:
+    """Synchronize titles without starting an independent catalog writer."""
+    async with _dashboard_lock(hass):
+        if hass.config.recovery_mode:
+            return
+        dashboards = _native_dashboard_collection(hass)
+        if dashboards is None:
+            _LOGGER.warning("Native Lovelace dashboard collection unavailable; metadata unchanged")
+            return
+        await _async_sync_all_metadata(hass, dashboards)
+
+
+async def _async_ensure_dashboard(hass, entry) -> str | None:
+    if hass.config.recovery_mode:
+        _LOGGER.warning("Home Assistant is in recovery mode; dashboard writes skipped")
+        return None
+    lovelace = hass.data.get(LOVELACE_DATA)
+    if lovelace is None:
+        _LOGGER.warning("Lovelace is not ready; dashboard was not created yet")
+        return None
+    marker_store = _store(hass, entry.entry_id)
+    marker = await marker_store.async_load() or {}
+    if marker.get("handled"):
+        if "url_path" not in marker:
+            # Adoption never grants ownership of a user's own dashboard.
+            return await _async_matching_strategy_url_path(hass, entry.entry_id)
+    else:
+        matching = await _async_matching_strategy_url_path(hass, entry.entry_id)
+        if matching is not None:
+            await marker_store.async_save(
+                {"handled": True, "reason": "existing_strategy", "navigation_url_path": matching}
+            )
+            return matching
+
+    dashboards = _native_dashboard_collection(hass)
+    if dashboards is None:
+        _LOGGER.warning("Native Lovelace dashboard collection unavailable; dashboard unchanged")
+        return None
+    recovering = bool(marker.get("handled"))
+    if not recovering:
+        marker = {"url_path": _available_dashboard_url_path(hass, entry, dashboards)}
+    url_path = await _async_owned_dashboard(
+        hass, entry, marker, dashboards, recovering=recovering
+    )
+    if url_path is not None:
+        await _async_sync_all_metadata(hass, dashboards)
+    return url_path
+
+
+async def async_ensure_dashboard(hass, entry) -> str | None:
+    """Reconcile an owned dashboard and return only a verified registered URL."""
+    async with _dashboard_lock(hass):
+        try:
+            return await _async_ensure_dashboard(hass, entry)
+        except (HomeAssistantError, OSError, ValueError):
+            _LOGGER.exception("Could not reconcile the SV dashboard for %s", entry.title)
+            return None
