@@ -153,7 +153,7 @@ test("vehicle overview localizes runtime and editor text through the shared cata
   assert.match(source, /import \{ languageFor, textFor \} from "\.\/i18n\.js\?v=0\.7\.3-beta\.29"/);
   assert.match(source, /textFor\(hass, "vehicleOverview"\)/);
   assert.match(source, /languageFor\(this\._hass\)/);
-  assert.match(source, /registrationStrings\.cardName/);
+  assert.match(fs.readFileSync(new URL("../custom_components/sv_dashboard/static/hero-bootstrap.js", import.meta.url), "utf8"), /window\.customCards\.push/);
   assert.doesNotMatch(source, /Wird geladen|In Fahrt|mehrere Fahrzeuge gefunden|Fahrzeug auswählen/);
 });
 

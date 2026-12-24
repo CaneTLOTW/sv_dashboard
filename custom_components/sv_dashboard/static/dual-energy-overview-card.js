@@ -4,8 +4,8 @@ import { climatePresentation } from "./climate-presentation-core.js?v=0.7.3-beta
 import { plannedClimateLabel } from "./departure-badge-core.js?v=0.7.3-beta.29";
 
 const STATUS_DOMAIN = "sv_dashboard";
-const CARD_TAG = "sv-dashboard-dual-energy-overview-card";
-const EDITOR_TAG = "sv-dashboard-dual-energy-overview-card-editor";
+const CARD_TAG = "sv-dashboard-dual-energy-overview-card-implementation";
+const EDITOR_TAG = "sv-dashboard-dual-energy-overview-card-editor-implementation";
 const CLIMATE_COMMAND_GUARD_MS = 180 * 1000;
 const FRESH_VEHICLE_DATA_MS = 15 * 60 * 1000;
 
@@ -313,6 +313,10 @@ class SvDashboardDualEnergyOverviewCard extends LitElement {
     if (result?.catch) result.catch(() => this._clearClimatePending());
   }
 
+  updated() {
+    if (this._hass) this.dispatchEvent(new CustomEvent("sv-hero-content-ready"));
+  }
+
   render() {
     const text = this._text();
     const dashboardText = this._dashboardText();
@@ -442,6 +446,3 @@ class SvDashboardDualEnergyOverviewCardEditor extends HTMLElement {
 
 if (!customElements.get(CARD_TAG)) customElements.define(CARD_TAG, SvDashboardDualEnergyOverviewCard);
 if (!customElements.get(EDITOR_TAG)) customElements.define(EDITOR_TAG, SvDashboardDualEnergyOverviewCardEditor);
-window.customCards = window.customCards || [];
-const registrationText = textFor({ locale: { language: typeof navigator !== "undefined" ? navigator.language : "en" } }, "dualEnergyOverview");
-if (!window.customCards.some((card) => card.type === CARD_TAG)) window.customCards.push({ type: CARD_TAG, name: registrationText.cardName, description: registrationText.cardDescription, preview: true });

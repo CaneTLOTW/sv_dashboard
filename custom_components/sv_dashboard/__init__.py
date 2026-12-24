@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -22,6 +23,7 @@ from .const import (
     FRONTEND_RESOURCE_URLS,
     FRONTEND_URL,
     FRONTEND_VERSION,
+    HERO_BOOTSTRAP_URL,
     LEGACY_FRONTEND_RESOURCE_URLS,
     PLATFORMS,
 )
@@ -45,6 +47,16 @@ type SvDashboardConfigEntry = ConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+_HERO_BOOTSTRAP_MARKER = f"{DOMAIN}_hero_bootstrap_registered"
+
+
+def _register_hero_bootstrap(hass: HomeAssistant) -> None:
+    """Load the import-free public Hero shell before Lovelace resources."""
+    if not hass.data.get(_HERO_BOOTSTRAP_MARKER):
+        add_extra_js_url(hass, HERO_BOOTSTRAP_URL)
+        hass.data[_HERO_BOOTSTRAP_MARKER] = True
 
 
 async def _async_register_frontend_resource(hass: HomeAssistant) -> None:
@@ -120,6 +132,7 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
             for filename in static_paths
         ]
     )
+    _register_hero_bootstrap(hass)
     await _async_register_frontend_resource(hass)
     hass.data[DOMAIN] = {}
     async_register_fuel_history_websocket(hass)
@@ -166,6 +179,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: SvDashboardConfigEntry
 ) -> bool:
     """Set up one selected upstream Stellantis vehicle."""
+    _register_hero_bootstrap(hass)
     async_repair_vehicle_reference(hass, entry)
     async_migrate_package_entity_ids(hass, entry)
 
@@ -282,6 +296,9 @@ async def async_remove_entry(
     await Store(hass, 1, f"{DOMAIN}_{slug}_fuel_history").async_remove()
     await Store(hass, 1, f"{DOMAIN}_{slug}_departure_plans").async_remove()
     await async_remove_dashboard_marker(hass, entry.entry_id)
+    if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
+        if hass.data.pop(_HERO_BOOTSTRAP_MARKER, False):
+            remove_extra_js_url(hass, HERO_BOOTSTRAP_URL)
 
 
 async def _async_reload_entry(

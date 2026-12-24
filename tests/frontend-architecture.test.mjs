@@ -25,14 +25,14 @@ const diagnosticsBackend = read("vehicle_diagnostics.py");
 
 test("Home Assistant registers one SV frontend resource", () => {
   assert.match(constants, /FRONTEND_URL = "\/sv_dashboard\/frontend\.js"/);
-  assert.match(constants, /FRONTEND_VERSION = "0\.7\.3-beta\.30"/);
-  assert.equal(manifest.version, "0.7.3-beta.30");
+  assert.match(constants, /FRONTEND_VERSION = "0\.7\.3-beta\.31"/);
+  assert.equal(manifest.version, "0.7.3-beta.31");
   assert.match(constants, /FRONTEND_RESOURCE_URLS = \(FRONTEND_URL,\)/);
   // Refresh modules importing the changed i18n catalog and updated history/Hero code.
-  assert.match(frontend, /import\("\.\/vehicle-overview-card\.js\?v=0\.7\.3-beta\.29"\)/);
+  assert.match(frontend, /import\("\.\/vehicle-overview-card\.js\?v=0\.7\.3-beta\.31"\)/);
   assert.match(frontend, /import\("\.\/gps-history-card\.js\?v=0\.7\.3-beta\.29"\)/);
   assert.match(frontend, /import\("\.\/charge-history-card\.js\?v=0\.7\.3-beta\.29"\)/);
-  assert.match(frontend, /import\("\.\/dual-energy-overview-card\.js\?v=0\.7\.3-beta\.29"\)/);
+  assert.match(frontend, /import\("\.\/dual-energy-overview-card\.js\?v=0\.7\.3-beta\.31"\)/);
   assert.match(frontend, /import\("\.\/fuel-history-card\.js\?v=0\.7\.3-beta\.29"\)/);
   assert.match(frontend, /import\("\.\/vehicle-diagnostics-card\.js\?v=0\.7\.3-beta\.29"\)/);
   assert.match(frontend, /import\("\.\/sv_dashboard\.js\?v=0\.7\.3-beta\.29"\)/);

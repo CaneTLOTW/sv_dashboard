@@ -1,4 +1,6 @@
 /* Single Home Assistant Lovelace entry point for the complete SV package. */
+// Fallback for sessions where the early frontend module was not loaded yet.
+import "./hero-bootstrap.js?v=0.7.3-beta.31";
 const REQUIRED_ELEMENTS = [
   ["bubble-card", "Bubble Card"],
   ["button-card", "Button Card"],
@@ -96,8 +98,8 @@ const packageModules = Promise.allSettled([
   import("./departure-planning-card.js?v=0.7.3-beta.29"),
   import("./charge-history-card.js?v=0.7.3-beta.29"),
   import("./gps-history-card.js?v=0.7.3-beta.29"),
-  import("./vehicle-overview-card.js?v=0.7.3-beta.29"),
-  import("./dual-energy-overview-card.js?v=0.7.3-beta.29"),
+  import("./vehicle-overview-card.js?v=0.7.3-beta.31"),
+  import("./dual-energy-overview-card.js?v=0.7.3-beta.31"),
   import("./fuel-history-card.js?v=0.7.3-beta.29"),
   import("./vehicle-audit-card.js?v=0.7.3-beta.29"),
   import("./vehicle-diagnostics-card.js?v=0.7.3-beta.29"),

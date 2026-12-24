@@ -15,8 +15,8 @@ import { climatePresentation } from "./climate-presentation-core.js?v=0.7.3-beta
 import { plannedClimateLabel } from "./departure-badge-core.js?v=0.7.3-beta.29";
 
 const STATUS_DOMAIN = "sv_dashboard";
-const CARD_TAG = "sv-dashboard-vehicle-overview-card";
-const EDITOR_TAG = "sv-dashboard-vehicle-overview-card-editor";
+const CARD_TAG = "sv-dashboard-vehicle-overview-card-implementation";
+const EDITOR_TAG = "sv-dashboard-vehicle-overview-card-editor-implementation";
 const FRESH_VEHICLE_DATA_MS = 15 * 60 * 1000;
 const CLIMATE_COMMAND_GUARD_MS = 180 * 1000;
 const CLIMATE_TAG = "sv-dashboard-climate-control";
@@ -687,6 +687,7 @@ class SvDashboardVehicleOverviewCard extends HTMLElement {
       this.innerHTML = `<ha-card><div style="padding:16px;color:var(--secondary-text-color)">${message}</div></ha-card>`;
       this._inner = undefined;
       this._signature = "missing";
+      this.dispatchEvent(new CustomEvent("sv-hero-content-ready"));
       return;
     }
 
@@ -701,6 +702,10 @@ class SvDashboardVehicleOverviewCard extends HTMLElement {
       this._inner = inner;
       this.replaceChildren(inner);
       inner.hass = this._hass;
+      this.dispatchEvent(new CustomEvent("sv-hero-content-ready"));
+    } catch (error) {
+      this.dispatchEvent(new CustomEvent("sv-hero-content-error"));
+      console.error("[SV Dashboard] Hero render failed:", error);
     } finally {
       this._building = false;
     }
@@ -780,16 +785,3 @@ if (!customElements.get(EDITOR_TAG)) {
   customElements.define(EDITOR_TAG, SvDashboardVehicleOverviewCardEditor);
 }
 
-const registrationStrings = textFor(
-  { locale: { language: typeof navigator !== "undefined" ? navigator.language : "en" } },
-  "vehicleOverview",
-);
-window.customCards = window.customCards || [];
-if (!window.customCards.some((card) => card.type === CARD_TAG)) {
-  window.customCards.push({
-    type: CARD_TAG,
-    name: registrationStrings.cardName,
-    description: registrationStrings.cardDescription,
-    preview: true,
-  });
-}
