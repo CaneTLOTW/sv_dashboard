@@ -54,7 +54,7 @@ def archive_package(archive: Path) -> tuple[dict[str, bytes], dict]:
             for name in names if name.startswith(prefix)
         }
     required = {"__init__.py", "config_flow.py", "manifest.json", "const.py",
-                "brand/icon.png", "static/frontend.js", "translations/en.json"}
+                "brand/icon.png", "static/frontend.js", "static/hero-bootstrap.js", "translations/en.json"}
     if missing := required - package.keys():
         raise ValueError(f"Missing package files: {sorted(missing)}")
     if any("__pycache__" in PurePosixPath(path).parts or path.endswith(".pyc")

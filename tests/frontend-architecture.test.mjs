@@ -28,6 +28,9 @@ test("Home Assistant registers one SV frontend resource", () => {
   assert.match(constants, /FRONTEND_VERSION = "0\.7\.3-beta\.31"/);
   assert.equal(manifest.version, "0.7.3-beta.31");
   assert.match(constants, /FRONTEND_RESOURCE_URLS = \(FRONTEND_URL,\)/);
+  assert.match(frontend, /import "\.\/hero-bootstrap\.js\?v=0\.7\.3-beta\.31"/);
+  assert.match(init, /add_extra_js_url\(hass, HERO_BOOTSTRAP_URL\)/);
+  assert.match(init, /remove_extra_js_url\(hass, HERO_BOOTSTRAP_URL\)/);
   // Refresh modules importing the changed i18n catalog and updated history/Hero code.
   assert.match(frontend, /import\("\.\/vehicle-overview-card\.js\?v=0\.7\.3-beta\.31"\)/);
   assert.match(frontend, /import\("\.\/gps-history-card\.js\?v=0\.7\.3-beta\.29"\)/);

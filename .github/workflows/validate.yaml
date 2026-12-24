@@ -32,6 +32,7 @@ jobs:
         run: |
           python3 scripts/check_marketplace_distribution.py
           python3 tests/marketplace_resources_test.py
+          python3 tests/hero_bootstrap_registration_test.py
 
       - name: Run history and upstream compatibility contract tests
         run: |
@@ -58,6 +59,7 @@ jobs:
       - name: Check frontend JavaScript
         run: |
           node --check custom_components/sv_dashboard/static/frontend.js
+          node --check custom_components/sv_dashboard/static/hero-bootstrap.js
           node --check custom_components/sv_dashboard/static/i18n-core.js
           node --check custom_components/sv_dashboard/static/i18n.js
           node --check custom_components/sv_dashboard/static/i18n-extra-west.js

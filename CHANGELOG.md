@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3-beta.31 — early Hero startup (phase 1)
+
+- Register permanent lightweight compact and dual-energy Hero shells through the Home Assistant frontend extra-module API, with the existing single Lovelace resource as a fallback.
+- Preserve public card names, editor, latest config/state, card size and existing renderers; wait for Button Card before building the compact Hero. Show a fixed-area loading placeholder, late-dependency hint and explicit page reload on actual import/render failure.
+- No changes to vehicle commands, data collection, global dashboard readiness, full language loading or cache policy. Cold-cache/browser acceptance remains required; phases 2 and 3 are tracked separately in #145.
+
 ## 0.7.3-beta.30 — persistent dashboard registration and recovery
 
 - Share Home Assistant's existing Lovelace dashboard collection for creation and metadata updates. Independent collection instances could overwrite each other's delayed whole-catalog writes when several vehicle dashboards were configured.

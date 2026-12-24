@@ -59,6 +59,14 @@ def _register_hero_bootstrap(hass: HomeAssistant) -> None:
         hass.data[_HERO_BOOTSTRAP_MARKER] = True
 
 
+def _unregister_hero_bootstrap_if_unused(hass: HomeAssistant, removed_entry_id: str) -> None:
+    """Remove only our global extra module after the last entry is deleted."""
+    if any(entry.entry_id != removed_entry_id for entry in hass.config_entries.async_entries(DOMAIN)):
+        return
+    if hass.data.pop(_HERO_BOOTSTRAP_MARKER, False):
+        remove_extra_js_url(hass, HERO_BOOTSTRAP_URL)
+
+
 async def _async_register_frontend_resource(hass: HomeAssistant) -> None:
     """Keep exactly one package-owned Lovelace resource registered.
 
@@ -296,9 +304,7 @@ async def async_remove_entry(
     await Store(hass, 1, f"{DOMAIN}_{slug}_fuel_history").async_remove()
     await Store(hass, 1, f"{DOMAIN}_{slug}_departure_plans").async_remove()
     await async_remove_dashboard_marker(hass, entry.entry_id)
-    if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
-        if hass.data.pop(_HERO_BOOTSTRAP_MARKER, False):
-            remove_extra_js_url(hass, HERO_BOOTSTRAP_URL)
+    _unregister_hero_bootstrap_if_unused(hass, entry.entry_id)
 
 
 async def _async_reload_entry(
