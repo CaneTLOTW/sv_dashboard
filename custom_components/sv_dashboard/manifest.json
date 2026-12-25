@@ -18,5 +18,5 @@
   "integration_type": "hub",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/CaneTLOTW/sv_dashboard/issues",
-  "version": "0.7.3-beta.31"
+  "version": "0.7.3-beta.32"
 }

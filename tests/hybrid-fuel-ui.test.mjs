@@ -242,11 +242,11 @@ test("frontend cache-busts changed modules", () => {
   assert.match(frontend, /trip-history-card\.js\?v=0\.7\.3-beta\.29/);
   assert.match(frontend, /fuel-history-card\.js\?v=0\.7\.3-beta\.29/);
   assert.match(frontend, /charge-history-card\.js\?v=0\.7\.3-beta\.29/);
-  assert.match(frontend, /vehicle-overview-card\.js\?v=0\.7\.3-beta\.31/);
+  assert.match(frontend, /vehicle-overview-card\.js\?v=0\.7\.3-beta\.32/);
   assert.match(frontend, /dual-energy-overview-card\.js\?v=0\.7\.3-beta\.31/);
   assert.match(frontend, /vehicle-audit-card\.js\?v=0\.7\.3-beta\.29/);
   assert.match(frontend, /vehicle-diagnostics-card\.js\?v=0\.7\.3-beta\.29/);
-  assert.match(frontend, /sv_dashboard\.js\?v=0\.7\.3-beta\.29/);
+  assert.match(frontend, /sv_dashboard\.js\?v=0\.7\.3-beta\.32/);
   assert.match(strategy, /i18n\.js\?v=0\.7\.3-beta\.29/);
   assert.match(strategy, /modules\.trips && supportsFuel \? \{ type: "custom:sv-dashboard-fuel-history-card"/);
 });

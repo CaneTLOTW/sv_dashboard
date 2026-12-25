@@ -98,6 +98,35 @@ export function chargeLimitCards(mapped, strings, supportsCharging) {
   return cards;
 }
 
+// The native PSA limit is a vehicle-reported binary sensor plus two remote
+// buttons (daily/trip), NOT the software-enforced number/switch pair above.
+// Registry presence and domain are authoritative; never invent capability from
+// model names. An unavailable state is displayed by HA without a fake toggle.
+export function nativeChargeLimitCard(mapped, strings, supportsCharging, states = {}) {
+  if (!supportsCharging) return null;
+  const resolve = (values, domain) => values.find(id =>
+    typeof id === "string" && id.startsWith(domain + ".") && Object.hasOwn(states, id));
+  const status = resolve([mapped.battery_charging_limit_binary_sensor, mapped.battery_charging_limit], "binary_sensor");
+  if (!status) return null;
+  const actions = [
+    [resolve([mapped.charge_limit_on_button, mapped.charge_limit_on], "button"), "mdi:battery-lock"],
+    [resolve([mapped.charge_limit_off_button, mapped.charge_limit_off], "button"), "mdi:battery-lock-open"],
+  ].filter(([entity]) => entity).map(([entity, icon]) => ({
+    entity, icon, show_state: false, show_name: false, show_background: true,
+    // These are explicit remote button presses; the binary sensor is read-only.
+    tap_action: { action: "perform-action", perform_action: "button.press", target: { entity_id: entity } },
+    hold_action: { action: "more-info" },
+  }));
+  return {
+    type: "custom:bubble-card", card_type: "button", button_type: "state",
+    entity: status, name: strings.chargeLimit + " 80%", icon: "mdi:battery-lock",
+    show_state: true, force_icon: true, card_layout: "large",
+    tap_action: { action: "more-info" },
+    button_action: { tap_action: { action: "more-info" } },
+    sub_button: actions, grid_options: { columns: "full" },
+  };
+}
+
 // Navigation only: authentication and remote authorization belong to Stellantis
 // Vehicles. Never start a config flow or send a vehicle command from this hint.
 function stellantisIntegrationLink(strings) {
@@ -590,6 +619,7 @@ class SvDashboardStrategy extends HTMLElement {
         supportsCharging ? separator(strings.chargingRange, "mdi:battery-charging") : null,
         supportsCharging ? chargingCard : null,
         ...chargeLimitCards(mapped, strings, supportsCharging),
+        nativeChargeLimitCard(mapped, strings, supportsCharging, hass.states),
         supportsCharging ? bubble("battery_charging_start", strings.chargeStart, "mdi:clock-start", [], 6) : null,
         supportsCharging && entity("battery_charging") ? { type: "conditional", conditions: [{ condition: "state", entity: entity("battery_charging"), state: "on" }], card: { type: "custom:sv-dashboard-charge-curve-browser-card", title: strings.chargeCurve, charging_entity: entity("battery_charging"), soc_entity: entity("battery"), power_entity: currentChargePower, mode_entity: entity("battery_charging_type"), capacity_entity: entity("battery_capacity"), server_entity: serverChargeEntity, include_active: true, hours_to_show: historyHours, fallback_capacity_kwh: null }, grid_options: { columns: "full" } } : null,
       ]) },

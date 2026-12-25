@@ -176,3 +176,49 @@ test("disconnect before import completion cannot mount detached UI; reconnect us
     card._inner.ready();assert.equal(card._placeholder,undefined);
   } finally {card.disconnect();}
 });
+
+
+test("actual compact implementation finishes loading when the selected vehicle disappears during card-helper load", async () => {
+  await import("../custom_components/sv_dashboard/static/vehicle-overview-card.js");
+  const Implementation = registry.get(ev+"-implementation");
+  assert.equal(typeof Implementation,"function");
+  const card = new Implementation();
+  const waiting = deferred();
+  let creates = 0, ready = 0;
+  window.loadCardHelpers = () => waiting.promise;
+  card.addEventListener("sv-hero-content-ready",()=>ready++);
+  const status = {entity_id:"sensor.test_status",attributes:{integration_domain:"sv_dashboard",entry_id:"a",entity_mapping:{battery:"sensor.test_battery"}}};
+  try {
+    card.setConfig({entry_id:"a"});
+    card.hass = {language:"en",states:{"sensor.test_status":status}};
+    card.connect();
+    assert.equal(card._building,true);
+    card.setConfig({entry_id:"b"});
+    card.hass = {language:"en",states:{}};
+    waiting.resolve({createCardElement(){creates++;return new Element();}});
+    await tick();
+    assert.equal(creates,0);
+    assert.equal(card._building,false);
+    assert.equal(card._signature,"missing");
+    assert.equal(ready,1);
+    assert.match(card.innerHTML,/not available|unavailable/i);
+  } finally {card.disconnect();delete window.loadCardHelpers;}
+});
+
+test("actual compact implementation does not mount a card after disconnect", async () => {
+  const Implementation=registry.get(ev+"-implementation");
+  const card=new Implementation(), waiting=deferred();
+  let creates=0, ready=0;
+  window.loadCardHelpers=()=>waiting.promise;
+  card.addEventListener("sv-hero-content-ready",()=>ready++);
+  try {
+    card.setConfig({entry_id:"a"});
+    card.hass={language:"en",states:{"sensor.test_status":{entity_id:"sensor.test_status",attributes:{integration_domain:"sv_dashboard",entry_id:"a",entity_mapping:{battery:"sensor.test_battery"}}}}};
+    card.connect();
+    assert.ok(card._building);
+    card.disconnect();
+    waiting.resolve({createCardElement(){creates++;return new Element();}});
+    await tick();
+    assert.equal(creates,0);assert.equal(ready,0);assert.equal(card._building,false);
+  } finally {card.disconnect();delete window.loadCardHelpers;}
+});

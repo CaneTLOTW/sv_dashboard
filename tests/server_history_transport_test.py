@@ -391,7 +391,27 @@ def test_retry_state_machine_contract():
     assert not MODULE.server_history_retry_allowed("sync_succeeded", True)
 
 
+def test_ssdp_like_last_trip_only_client_does_not_claim_historical_transport():
+    """The SSDP develop client has get_last_trip, not PSA paginated history."""
+    class LastTripOnlyClient:
+        __module__ = "missing_upstream.ssdp.client"
+
+        async def get_last_trip(self, vehicle):
+            raise AssertionError("last-trip lookup is not historical transport")
+
+    client = LastTripOnlyClient()
+    assert not MODULE.historical_transport_available(client)
+    assert MODULE.historical_transport_mode(client) is None
+    try:
+        asyncio.run(MODULE.async_fetch_historical_trips(client, {}))
+    except MODULE.HistoricalTripsTransportUnavailable as error:
+        assert str(error) == "upstream_authenticated_trips_transport_unavailable"
+    else:
+        raise AssertionError("last-trip-only client was treated as paginated history")
+
+
 if __name__ == "__main__":
+    test_ssdp_like_last_trip_only_client_does_not_claim_historical_transport()
     test_native_transport_is_preferred_and_paginates()
     test_native_transport_wins_over_legacy_private_helpers()
     test_since_pagination_dedupe_and_cycle_guard()

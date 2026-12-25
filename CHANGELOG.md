@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3-beta.32 — Hero review and native 80% limit
+
+- Finish the compact Hero's first render even when the selected vehicle disappears while Home Assistant's card helpers load; avoid mounting a detached implementation.
+- Expose the upstream native 80% charge-limit binary sensor and its explicitly mapped enable/disable buttons separately from the software number/switch control (#144). No invented vehicle capability or automatic command.
+- Record the 2026.12.1 / SSDP develop compatibility review and add a fail-closed regression for last-trip-only clients. No unsupported SSDP historical API calls or upstream authentication changes.
+
 ## 0.7.3-beta.31 — early Hero startup (phase 1)
 
 - Register permanent lightweight compact and dual-energy Hero shells through the Home Assistant frontend extra-module API, with the existing single Lovelace resource as a fallback.

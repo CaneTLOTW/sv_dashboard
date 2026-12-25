@@ -74,3 +74,34 @@ test("registered Strategy returns a diagnostic setup view after failed card impo
     assert.match(JSON.stringify(result),/SV modules could not load/);
   } finally { delete window.__svDashboardPackageReadiness; }
 });
+
+
+test("native 80% limit is separate from software limit, uses domain-safe explicit buttons", async () => {
+  const { nativeChargeLimitCard, chargeLimitCards } = await import("../custom_components/sv_dashboard/static/sv_dashboard.js");
+  const mapped = {
+    battery_charging_limit: "switch.software", battery_charging_limit_number: "number.software",
+    battery_charging_limit_switch: "switch.software", battery_charging_limit_binary_sensor: "binary_sensor.native",
+    charge_limit_on_button: "button.native_on", charge_limit_off_button: "button.native_off",
+  };
+  const states = {"binary_sensor.native": {state:"off"}, "button.native_on":{state:"unknown"}, "button.native_off":{state:"unknown"}};
+  const strings = { chargeLimit:"Limit", chargeLimitEnabled:"Enabled" };
+  const native = nativeChargeLimitCard(mapped, strings, true, states);
+  assert.equal(native.entity, "binary_sensor.native");
+  assert.equal(native.name, "Limit 80%");
+  assert.equal(native.button_type, "state");
+  assert.equal(native.button_action.tap_action.action, "more-info");
+  assert.deepEqual(native.sub_button.map(b=>b.tap_action), [
+    {action:"perform-action",perform_action:"button.press",target:{entity_id:"button.native_on"}},
+    {action:"perform-action",perform_action:"button.press",target:{entity_id:"button.native_off"}},
+  ]);
+  assert.equal(chargeLimitCards(mapped, strings, true).length, 2);
+  assert.equal(nativeChargeLimitCard(mapped, strings, false, states), null);
+  assert.equal(nativeChargeLimitCard(mapped, strings, true, {}), null);
+  assert.equal(nativeChargeLimitCard({battery_charging_limit:"number.software"}, strings, true, states), null);
+  assert.equal(nativeChargeLimitCard(mapped, strings, true, {"binary_sensor.native":{state:"on"}}).sub_button.length, 0);
+  assert.equal(nativeChargeLimitCard({...mapped,charge_limit_off_button:"switch.software"},strings,true,states).sub_button.length,1);
+  assert.equal(nativeChargeLimitCard({battery_charging_limit:"binary_sensor.native",charge_limit_on:"button.native_on"},strings,true,states).sub_button.length,1);
+  const readonly = nativeChargeLimitCard(mapped, strings, true, {"binary_sensor.native": {state:"unavailable"}});
+  assert.equal(readonly.entity,"binary_sensor.native");
+  assert.equal(readonly.sub_button.length,0);
+});

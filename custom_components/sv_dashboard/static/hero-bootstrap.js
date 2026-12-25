@@ -201,7 +201,7 @@ const dualTag = "sv-dashboard-dual-energy-overview-card";
 defineDeferredHero({
   tag: evTag, implementation: evTag + "-implementation",
   editorTag: evTag + "-editor", editorImplementation: evTag + "-editor-implementation",
-  load: () => import("./vehicle-overview-card.js?v=0.7.3-beta.31"), needsButton: true, size: 6,
+  load: () => import("./vehicle-overview-card.js?v=0.7.3-beta.32"), needsButton: true, size: 6,
 });
 defineDeferredHero({
   tag: dualTag, implementation: dualTag + "-implementation",

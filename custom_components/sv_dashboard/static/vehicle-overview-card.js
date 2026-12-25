@@ -673,38 +673,48 @@ class SvDashboardVehicleOverviewCard extends HTMLElement {
     ]);
   }
 
+  _renderMissingVehicle() {
+    const strings = textFor(this._hass, "vehicleOverview");
+    const all = statusCandidates(this._hass);
+    const message = all.length > 1 && !this._config.entry_id
+      ? strings.multipleVehicles
+      : this._config.entry_id
+        ? strings.configuredUnavailable
+        : strings.noUniqueVehicle;
+    this.innerHTML = `<ha-card><div style="padding:16px;color:var(--secondary-text-color)">${message}</div></ha-card>`;
+    this._inner = undefined;
+    this._signature = "missing";
+    this.dispatchEvent(new CustomEvent("sv-hero-content-ready"));
+  }
+
   async _rebuild() {
     if (!this.isConnected || !this._hass || this._building) return;
-    const strings = textFor(this._hass, "vehicleOverview");
-    const selected = this._selected();
-    if (!selected) {
-      const all = statusCandidates(this._hass);
-      const message = all.length > 1 && !this._config.entry_id
-        ? strings.multipleVehicles
-        : this._config.entry_id
-          ? strings.configuredUnavailable
-          : strings.noUniqueVehicle;
-      this.innerHTML = `<ha-card><div style="padding:16px;color:var(--secondary-text-color)">${message}</div></ha-card>`;
-      this._inner = undefined;
-      this._signature = "missing";
-      this.dispatchEvent(new CustomEvent("sv-hero-content-ready"));
+    if (!this._selected()) {
+      this._renderMissingVehicle();
       return;
     }
 
     this._building = true;
     try {
       const helpers = await window.loadCardHelpers();
+      // HA can change the selected vehicle or remove its status entity while
+      // the helpers are loading. Never leave the shell waiting for an event
+      // that cannot arrive, and never build a detached card.
+      if (!this.isConnected) return;
       const latest = this._selected();
-      if (!latest) return;
+      if (!latest) {
+        this._renderMissingVehicle();
+        return;
+      }
       const config = buildConfig(this._hass, this._config, latest[1]);
-      this._signature = this._signatureFor(latest);
       const inner = helpers.createCardElement(config);
-      this._inner = inner;
       this.replaceChildren(inner);
       inner.hass = this._hass;
+      this._inner = inner;
+      this._signature = this._signatureFor(latest);
       this.dispatchEvent(new CustomEvent("sv-hero-content-ready"));
     } catch (error) {
-      this.dispatchEvent(new CustomEvent("sv-hero-content-error"));
+      if (this.isConnected) this.dispatchEvent(new CustomEvent("sv-hero-content-error"));
       console.error("[SV Dashboard] Hero render failed:", error);
     } finally {
       this._building = false;
