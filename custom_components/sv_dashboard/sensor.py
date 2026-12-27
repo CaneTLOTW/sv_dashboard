@@ -469,6 +469,8 @@ class SvServerTripHistorySensor(SvMetricSensor):
         range_model = model if status["server_history_ready"] or model.get("calibration_source") in {
             "server_archive", "local_observed"
         } else {}
+        statistics_source = history.data.get("monthly_statistics_source", "unavailable") if history else "unavailable"
+        monthly_ready = status["server_history_ready"] or statistics_source == "server_archive"
         data.update(
             {
                 "count": len(rows),
@@ -481,7 +483,9 @@ class SvServerTripHistorySensor(SvMetricSensor):
                 "zero_trip_rows": zero_rows,
                 "archive_trip_rows": [_packed_trip_row(trip) for trip in archived_trips],
                 "archive_zero_trip_rows": [_packed_trip_row(trip) for trip in archived_zero],
-                "monthly_consumption": history.data.get("monthly_consumption", []) if status["server_history_ready"] else [],
+                "monthly_consumption": history.data.get("monthly_consumption", []) if monthly_ready else [],
+                "monthly_statistics_source": statistics_source,
+                "statistics_archive": history.data.get("statistics_archive", {}) if history else {},
                 "range_calibration": range_model,
                 "source": status["server_history_source"],
                 **status,

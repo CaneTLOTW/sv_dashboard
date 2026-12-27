@@ -37,7 +37,11 @@ from .const import (
     UPSTREAM_DOMAIN,
 )
 from .charge_policy import allow_soc_only_charge_reconstruction
-from .monthly_statistics import celsius, monthly_consumption, observe_trip_temperatures, range_calibration
+from .monthly_statistics import celsius, eligible_trip, instant, interval_key, monthly_consumption, observe_trip_temperatures, range_calibration, trip_interval
+from .statistics_archive import (
+    merge_observations, read_local_trip_evidence, read_statistics_observations,
+    read_statistics_snapshot, write_statistics_snapshot,
+)
 from .trip_repair import (
     local_trip_backfill_quality, partition_replayed_trips, repair_trip_odometer_continuity,
     recover_local_odometer_gaps,
@@ -1399,12 +1403,14 @@ class ServerHistoryManager:
                 await self._trip_archive_store.async_save(archived)
             self._trip_archive = archived
             self.data["server_trips_raw"] = sorted(archive_rows(archived), key=_trip_sort_key)
+            await self._async_restore_statistics_capacity()
             self._rebuild_canonical()
             try:
                 await self._async_monthly_statistics()
             except Exception as err:  # Optional statistics never invalidate canonical history.
                 _LOGGER.debug("Could not update SV monthly statistics: %s", err)
                 self.data["monthly_consumption"] = []
+                self.data["monthly_statistics_source"] = "unavailable"
                 self.data["range_calibration"] = {"mode": "unavailable"}
             if self.metrics:
                 await self.metrics.async_reconcile_canonical_mileage(
@@ -1685,12 +1691,98 @@ class ServerHistoryManager:
         value = next((value for time, value in reversed(rows) if time <= timestamp and str(value).strip()), None)
         return str(value) if value is not None else None
 
-    async def _async_temperature_archive(self, trips: list[dict]) -> dict:
-        """Read existing Recorder observations; never fetch vehicle/weather data."""
+    def _statistics_evidence(self):
+        """Use the existing per-entry SQLite database, never a new vehicle query."""
+        metrics = getattr(self, "metrics", None)
+        capabilities = getattr(metrics, "capabilities", {}) or {}
+        if capabilities.get("fuel") or not capabilities.get("electric_energy", bool(self.entity_mapping.get("battery"))):
+            return None
+        evidence = getattr(metrics, "evidence_archive", None)
+        return evidence if evidence is not None and getattr(evidence, "started", False) else None
+
+    def _statistics_archive_status(self, **values):
+        self.data["statistics_archive"] = {**self.data.get("statistics_archive", {}), **values}
+
+    async def _async_read_stat_observations(self, signal, start, end):
+        evidence = self._statistics_evidence()
+        entity = self.entity_mapping.get(signal)
+        if evidence is None or not entity:
+            return []
+        try:
+            # Include already received, queued observations before reading the
+            # committed journal. A failed flush must not destroy old evidence.
+            await evidence.async_flush()
+            return await self.hass.async_add_executor_job(
+                read_statistics_observations, evidence.path, entity, signal, start, end,
+            )
+        except Exception as err:
+            self._statistics_archive_status(status="read_failed")
+            _LOGGER.debug("Could not read archived SV statistics signal: %s", err)
+            return []
+
+    async def _async_restore_statistics_capacity(self):
+        starts = [stamp for row in self.data.get("server_trips_raw", [])
+                  if isinstance(row, dict) and (stamp := instant(row.get("startedAt"))) is not None]
+        if not starts:
+            return False
+        observed = await self._async_read_stat_observations(
+            "battery_capacity", min(starts) - _MAX_HISTORIC_CAPACITY_AGE, max(starts),
+        )
+        additions = [{"time": at.isoformat(), "capacity_kwh": value,
+                      "observation_source": "ha_evidence_archive"}
+                     for at, value in observed if value is not None]
+        before = self.data.get("recorder_capacity_samples_archive", [])
+        # Preserve existing Recorder evidence for an equal timestamp. Archived
+        # HA observations use the same historic capacity/time qualification.
+        after = self._merge_capacity_archive(additions, before)
+        if after == before:
+            return False
+        self.data["recorder_capacity_samples_archive"] = after
+        return True
+
+    async def _async_load_statistics(self, dataset):
+        evidence = self._statistics_evidence()
+        if evidence is None:
+            return None
+        try:
+            snapshot = await self.hass.async_add_executor_job(read_statistics_snapshot, evidence.path, dataset)
+            if snapshot is not None:
+                self._statistics_archive_status(**{dataset + "_trip_count": len(snapshot[0])})
+            return snapshot
+        except Exception as err:
+            self._statistics_archive_status(status="read_failed")
+            _LOGGER.debug("Could not restore committed SV statistics cohort: %s", err)
+            return None
+
+    async def _async_save_statistics(self, dataset, trips, archive, charges=None):
+        evidence = self._statistics_evidence()
+        if evidence is None:
+            return
+        try:
+            count = await self.hass.async_add_executor_job(
+                write_statistics_snapshot, evidence.path, dataset, trips, archive, charges,
+            )
+            self._statistics_archive_status(status="ok", **{dataset + "_trip_count": count})
+        except Exception as err:
+            # Optional persistence cannot invalidate a successful history sync.
+            self._statistics_archive_status(status="write_failed")
+            _LOGGER.debug("Could not commit SV statistics cohort: %s", err)
+
+    async def _async_temperature_archive(self, trips: list[dict], dataset="server") -> dict:
+        """Combine retained HA observations and exact-boundary associations."""
         entity = self.entity_mapping.get("temperature")
-        archive = self.data.get("monthly_temperature_archive", {})
+        archive = dict(self.data.get("monthly_temperature_archive", {}))
+        intervals = [interval for trip in trips if eligible_trip(trip) and (interval := trip_interval(trip))]
+        if intervals:
+            snapshot = await self._async_load_statistics(dataset)
+            if snapshot is not None:
+                for interval in intervals:
+                    key = interval_key(interval)
+                    retained = snapshot[1].get(key)
+                    if retained and retained["seconds"] > archive.get(key, {}).get("seconds", 0):
+                        archive[key] = retained
         observations = []
-        if entity and trips:
+        if entity and intervals:
             try:
                 now = dt_util.utcnow()
                 history = await get_instance(self.hass).async_add_executor_job(
@@ -1705,46 +1797,96 @@ class ServerHistoryManager:
                         observations.append((timestamp, celsius(self._state_value(state), (attributes or {}).get("unit_of_measurement"))))
             except Exception as err:
                 _LOGGER.debug("Could not read SV ambient-temperature history: %s", err)
-                observations = []
-        archive = observe_trip_temperatures(trips, observations, archive)
+            archived = await self._async_read_stat_observations(
+                "temperature", min(i[0] for i in intervals) - timedelta(minutes=15), max(i[1] for i in intervals),
+            )
+            observations = merge_observations(archived, observations)
+        archive = await self.hass.async_add_executor_job(observe_trip_temperatures, trips, observations, archive)
         self.data["monthly_temperature_archive"] = archive
         return archive
 
-    async def _async_monthly_statistics(self) -> None:
-        """Derive monthly aggregates from canonical rows and optional Recorder evidence."""
-        trips = self.data.get("trips", [])
-        archive = await self._async_temperature_archive(trips)
-        self.data["monthly_consumption"] = monthly_consumption(trips, archive, self.hass.config.time_zone)
-        model = await self.hass.async_add_executor_job(
-            range_calibration, trips, archive, self.data.get("canonical_charges", []),
-            self.hass.config.time_zone,
+    async def _async_calculate_statistics(self, trips, archive, charges, source, storage):
+        timezone_name = self.hass.config.time_zone
+        self.data["monthly_consumption"] = await self.hass.async_add_executor_job(
+            monthly_consumption, trips, archive, timezone_name,
         )
-        self.data["range_calibration"] = {**model, "calibration_source": "server_history"}
+        self.data["monthly_statistics_source"] = source
+        model = await self.hass.async_add_executor_job(
+            range_calibration, trips, archive, charges, timezone_name,
+        )
+        self.data["range_calibration"] = {**model, "calibration_source": source, "statistics_storage": storage}
+        return model
+
+    async def _async_monthly_statistics(self) -> None:
+        """Derive statistics from current canonical rows, or explicitly retained facts."""
+        trips = self.data.get("trips", [])
+        if not trips and not self.data.get("server_trips_raw"):
+            # A successful but empty server response is not a deletion of a
+            # previously committed local statistical cohort.
+            await self._async_range_fallback()
+            return
+        archive = await self._async_temperature_archive(trips)
+        charges = self.data.get("canonical_charges", [])
+        await self._async_calculate_statistics(trips, archive, charges, "server_history", "canonical_archive")
+        await self._async_save_statistics("server", trips, archive, charges)
 
     async def _async_range_fallback(self) -> None:
         """Planning-only fallback; never assert live server-history readiness."""
+        from functools import partial
+        self.data["monthly_consumption"] = []
+        self.data["monthly_statistics_source"] = "unavailable"
+        self.data["range_calibration"] = {"mode": "unavailable"}
         try:
-            timezone_name = self.hass.config.time_zone
+            if await self._async_restore_statistics_capacity():
+                self._rebuild_canonical()
             trips = self.data.get("trips", [])
-            # Archive and live local data are distinct sources. Do not mix
-            # overlapping rows or silently count a physical journey twice.
-            if trips:
+            # Canonical archive is authoritative; never combine its rows with
+            # an older compact cohort or local live composites.
+            if trips or self.data.get("server_trips_raw"):
                 archive = await self._async_temperature_archive(trips)
-                model = await self.hass.async_add_executor_job(
-                    range_calibration, trips, archive, self.data.get("canonical_charges", []), timezone_name,
+                charges = self.data.get("canonical_charges", [])
+                model = await self._async_calculate_statistics(
+                    trips, archive, charges, "server_archive", "canonical_archive",
                 )
+                await self._async_save_statistics("server", trips, archive, charges)
                 if model.get("mode") != "unavailable":
-                    self.data["range_calibration"] = {**model, "calibration_source": "server_archive"}
                     return
-            local = local_range_trip_rows(getattr(self.metrics, "data", {}).get("trips", []))
-            archive = await self._async_temperature_archive(local)
-            # Local-only data can support a scenario. Do not claim equal fitted
-            # accuracy until the local-only lifecycle is independently validated.
-            from functools import partial
+            else:
+                snapshot = await self._async_load_statistics("server")
+                if snapshot is not None and snapshot[0]:
+                    model = await self._async_calculate_statistics(
+                        *snapshot, "server_archive", "sqlite_snapshot",
+                    )
+                    if model.get("mode") != "unavailable":
+                        return
+            current = getattr(self.metrics, "data", {}).get("trips", [])
+            evidence = self._statistics_evidence()
+            candidates = current
+            if evidence is not None:
+                try:
+                    await evidence.async_flush()
+                    candidates = await self.hass.async_add_executor_job(
+                        read_local_trip_evidence, evidence.path, current,
+                    )
+                except Exception as err:
+                    self._statistics_archive_status(status="read_failed")
+                    _LOGGER.debug("Could not read archived SV local trips: %s", err)
+            local = await self.hass.async_add_executor_job(local_range_trip_rows, candidates)
+            archive = await self._async_temperature_archive(local, "local")
+            storage = "local_journal" if evidence is not None else "local_observed"
+            if candidates:
+                await self._async_save_statistics("local", local, archive)
+            else:
+                snapshot = await self._async_load_statistics("local")
+                if snapshot is not None:
+                    local, archive, _ = snapshot
+                    storage = "sqlite_snapshot"
+            # Local-only data can support a scenario, not an asserted fitted
+            # model. Monthly server statistics remain a separate cohort.
             model = await self.hass.async_add_executor_job(
-                partial(range_calibration, local, archive, None, timezone_name, allow_fit=False),
+                partial(range_calibration, local, archive, None, self.hass.config.time_zone, allow_fit=False),
             )
-            self.data["range_calibration"] = {**model, "calibration_source": "local_observed"}
+            self.data["range_calibration"] = {**model, "calibration_source": "local_observed", "statistics_storage": storage}
         except Exception as err:
             _LOGGER.debug("Could not derive SV planning-only range fallback: %s", err)
 
