@@ -1707,7 +1707,10 @@ class ServerHistoryManager:
         archive = observe_trip_temperatures(trips, observations, archive)
         self.data["monthly_temperature_archive"] = archive
         self.data["monthly_consumption"] = monthly_consumption(trips, archive, self.hass.config.time_zone)
-        self.data["range_calibration"] = await self.hass.async_add_executor_job(range_calibration, trips, archive)
+        self.data["range_calibration"] = await self.hass.async_add_executor_job(
+            range_calibration, trips, archive, self.data.get("canonical_charges", []),
+            self.hass.config.time_zone,
+        )
 
     async def _async_recorder_charges(self) -> list[dict[str, Any]]:
         """Rebuild observed historical sessions from local Recorder states.

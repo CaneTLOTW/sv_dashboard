@@ -642,6 +642,12 @@ def resolve_trip_fields(trip: dict[str, Any], local: dict[str, Any] | None = Non
         if energy is None and local_energy_estimate is not None:
             energy = local_energy_estimate
             energy_source = "sv_matched_local_soc_capacity_estimate"
+        if energy is None:
+            # Absent consumption is not a conflicting zero measurement.
+            # Reuse the same strict historic-capacity and server-boundary gate.
+            energy = _server_soc_capacity_energy(resolved)
+            if energy is not None:
+                energy_source = "stellantis_trip_soc_capacity_estimate"
         resolved["energy_kwh"] = energy
         resolved["energy_estimated"] = energy is not None
         resolved["energy_source"] = energy_source

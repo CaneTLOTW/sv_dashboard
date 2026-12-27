@@ -293,3 +293,21 @@ test("confirmed continuous plug groups separate segments without changing curves
   assert.equal(groupPluggedChargeSessions([a,{...b,charge_type:"DC"}],[window]).length,2);
   assert.equal(groupPluggedChargeSessions([a,{...b,start:"2026-01-01T10:20:00Z"}],[window]).length,2);
 });
+
+
+test("DC comparison smooths five SOC points and interpolates shared coverage without extrapolation",async()=>{
+    const {smoothedSocPower,socWindowSeconds}=await import("../custom_components/sv_dashboard/static/charge-history-core.js");
+    const start=Date.parse("2025-01-01T00:00:00Z");
+    const samples=[20,23,27,31,36,41,46,50,54,57,60].map((soc,i)=>({soc,received_at:new Date(start+i*120000).toISOString()}));
+    const expected=[[23.5,42],[27,48],[31.5,54],[33.5,60],[38.5,60],[43.5,60],[50,48],[53.5,42],[57,36]];
+    const actual=smoothedSocPower([...samples].reverse(),40);
+    assert.deepEqual(actual.map(p=>[p.soc,Math.round(p.power_kw*10)/10]),expected);
+    assert.equal(socWindowSeconds(samples,25,55),820);
+    assert.equal(socWindowSeconds(samples,20,60),1200);
+    assert.equal(socWindowSeconds(samples,10,50),null);
+    assert.equal(socWindowSeconds(samples,25,65),null);
+    assert.deepEqual(smoothedSocPower(samples,null),[]);
+    assert.deepEqual(smoothedSocPower(samples.slice(0,2),40),[]);
+    const invalid=[...samples,{received_at:new Date(start+300000).toISOString(),soc:0}];
+    assert.deepEqual(smoothedSocPower(invalid,40),smoothedSocPower(samples,40));
+});

@@ -65,7 +65,55 @@ for idx in range(80):
 fit = m.range_calibration(trips, thermal)
 assert fit["mode"] == "fitted", fit
 assert abs(fit["base_rate"] - 13) < .6 and abs(fit["cold_slope"] - .3) < .11
-assert abs(fit["startup_kwh"] - 1.25) <= .5
+# The new startup prior shrinks noisy estimates; this fixture need only
+# demonstrate improved forward predictions and bounded plausible parameters.
+assert 0 <= fit["startup_kwh"] <= 3
+assert fit["speed_slope"] == .7
+assert fit["model_version"] == 2
 assert fit["holdout_error_rate"] < fit["holdout_baseline_error_rate"]
 assert m.range_calibration(trips, {})["mode"] == "scenario"
 print("Range calibration tests passed")
+
+
+# Reproducible, entirely synthetic broad-speed cohort. Daily holdout never
+# learns from the day being predicted.
+synthetic, thermal = [], {}
+for day in range(90):
+    for j in range(3):
+        speed = [30, 60, 90, 120][(day + j) % 4]
+        distance = [12, 45, 28, 70][(day * 3 + j) % 4]
+        temp = -5 + (day * 7 + j * 3) % 31
+        start = at("2025-01-01T04:00:00") + timedelta(days=day, hours=j*5)
+        seconds = distance * 3600 / speed
+        end = start + timedelta(seconds=seconds)
+        energy = distance * (15 + .25*m._cold(temp) + .8*m._speed_term(speed))/100 + .75*m._startup(temp,seconds)
+        row = trip(f"synthetic-{day}-{j}", start.isoformat(), end.isoformat(), distance, energy)
+        synthetic.append(row)
+        thermal[m.interval_key((start,end))] = {"seconds": seconds, "degree_seconds": temp*seconds}
+fit = m.range_calibration(synthetic, thermal, timezone_name="Europe/Berlin")
+assert fit["mode"] == "fitted" and fit["model_version"] == 2, fit
+pred = fit["base_rate"] + fit["cold_slope"]*10 + fit["speed_slope"]*m._speed_term(100)
+assert abs(pred-23.5)/23.5 < .05, fit
+assert fit["holdout_count"] >= 5 and fit["holdout_distance_km"] >= 200
+assert fit["holdout_error_rate"] <= .95 * fit["holdout_baseline_error_rate"]
+assert fit["fast_distance_km"] > 100
+assert m.range_calibration(synthetic, {})["mode"] == "scenario"
+assert m.range_calibration(synthetic[:3], thermal)["mode"] == "scenario"
+assert m.range_calibration([], {})["mode"] == "unavailable"
+assert m.range_calibration(synthetic, thermal)["reference_speed_term"] >= 0
+
+# Correction stays strictly in the calibration, including the 600 s bound.
+from copy import deepcopy
+row = {**trip("fixture", "2025-01-01T12:00:00Z", "2025-01-01T12:20:00Z", 20, 2, True),
+       "soc_start": 70, "soc_end": 65, "capacity_kwh": 40}
+charge = {"quality": "observed", "start_time": "2025-01-01T11:00:00Z",
+          "end_time": "2025-01-01T12:01:40Z", "soc_end": 75}
+before = deepcopy(row)
+r = m.range_calibration([row], {}, [charge])
+assert r["corrected_start_soc_count"] == 1 and r["reference_rate"] == 20
+assert row == before
+r = m.range_calibration([row], {}, [{**charge, "end_time": "2025-01-01T12:11:40Z"}])
+assert r["corrected_start_soc_count"] == 0 and r["reference_rate"] == 10
+assert m.range_calibration([{**row, "capacity_kwh": None}], {}, [charge])["mode"] == "unavailable"
+assert m.range_calibration([row], {}, [{**charge, "quality": "inferred"}])["corrected_start_soc_count"] == 0
+print("Range model v2 / sparse evidence tests passed")

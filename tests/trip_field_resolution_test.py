@@ -627,6 +627,24 @@ def test_missing_server_energy_uses_matched_local_estimate_only_after_trustworth
     assert no_match["energy_kwh"] is None
 
 
+def test_missing_server_energy_uses_historic_capacity_without_conflict():
+    raw, local = _scenario()
+    _set_pair(raw, "startEnergies", "Electric", "level", [70, 67])
+    raw["energyConsumptions"] = []
+    result = _rebuild(raw, None, capacity=40, capacity_source="recorder_capacity_sample")
+    assert result["energy_kwh"] == 1.2
+    assert result["energy_estimated"] is True
+    assert result["energy_source"] == "stellantis_trip_soc_capacity_estimate"
+    assert "energy_kwh" not in result["field_conflicts"]
+    assert result["raw_server"]["energyConsumptions"] == []
+    assert _rebuild(raw, None, capacity=40, capacity_source="upstream_capacity_entity")["energy_kwh"] is None
+    local["energy_kwh"] = 1.2
+    for edge in ("start", "end"):
+        local["boundary_evidence"][edge].pop("residual_energy_kwh", None)
+    matched = _rebuild(raw, local, capacity=40, capacity_source="recorder_capacity_sample")
+    assert matched["energy_source"] != "stellantis_trip_soc_capacity_estimate"
+
+
 def test_bad_local_trip_composite_cannot_override_a_server_zero():
     raw, local = _scenario()
     raw["energyConsumptions"].append({"type": "Electric", "consumption": 0})
@@ -757,4 +775,5 @@ def test_server_zero_recovers_energy_from_persisted_metrics_soc_fields():
 
 
 if __name__ == "__main__":
+    test_missing_server_energy_uses_historic_capacity_without_conflict()
     run()

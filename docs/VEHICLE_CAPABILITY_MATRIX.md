@@ -183,3 +183,20 @@ Owner explicitly requested one redundant start when no activity is known at +5 m
   absent mapping separately, and navigate to Stellantis Vehicles for sign-in
   management. No independent OAuth stack, credential storage, command probe or
   automatic reauthentication is added. A connected state keeps neutral guidance.
+
+
+## Range calibration and DC comparison — portability review
+
+The range model is a BEV planning feature; no powertrain capability is inferred
+from an owner-specific vehicle model. Historical distance/duration, consumption,
+SOC and time-qualified capacity are separate evidence channels. Missing energy
+may be derived only via the existing qualified historic-capacity or matched
+local paths. The current mapped temperature observation covers a bounded
+forward interval, never historical weather by assumption. Missing coverage
+remains unknown. A fitted speed coefficient is accepted only after independent
+earlier-days/day-sum validation; insufficient high-speed distance is explicitly
+extrapolated. Non-PSA/SSDP last-trip-only clients do not expose the paginated
+server history contract, so equivalent local-only calibration must be separately
+qualified before claiming parity. DC comparison requires completed observed
+SOC timelines and capacity, not reconstructed parking windows. No inferred
+battery temperature or vehicle-specific charging behavior is introduced.

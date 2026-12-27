@@ -607,3 +607,65 @@ export function groupPluggedChargeSessions(sessions = [], windows = []) {
     flush();
     return result;
 }
+
+
+// Comparison uses actual observed SOC times, not the upstream measurement
+// timestamp (which can remain stale). No synthetic boundary points.
+export function comparisonSocTimeline(samples = []) {
+    const raw = (Array.isArray(samples) ? samples : [])
+        .filter(row => row?.received_at && row.soc !== null && row.soc !== undefined
+            && row.soc !== "" && typeof row.soc !== "boolean"
+            && Number.isFinite(Number(row.soc)) && Number(row.soc) >= 0 && Number(row.soc) <= 100)
+        .map(row => ({ state: Number(row.soc), last_updated: row.received_at }));
+    const normalized = normalizedStates(raw);
+    if (!normalized.length) return [];
+    const validated = validateChargingSocTimeline(raw, normalized[0].timestamp, normalized.at(-1).timestamp);
+    // Duplicate observations at the same instant cannot describe a rate.
+    // Drop contradictory same-time SOCs rather than create a zero-duration jump.
+    const byTime = new Map(), conflicts = new Set();
+    for (const row of validated.states) {
+        const value = Number(row.state);
+        if (byTime.has(row.timestamp) && byTime.get(row.timestamp) !== value) conflicts.add(row.timestamp);
+        byTime.set(row.timestamp, value);
+    }
+    return [...byTime].filter(([time]) => !conflicts.has(time))
+        .map(([timestamp, soc]) => ({ timestamp, soc }));
+}
+
+export function smoothedSocPower(samples, capacityKwh, windowPercent = 5) {
+    const capacity = positiveCapacity(capacityKwh), window = Number(windowPercent);
+    if (capacity === null || !Number.isFinite(window) || window <= 0 || window > 100) return [];
+    const rows = comparisonSocTimeline(samples), points = [];
+    for (let i = 0; i < rows.length; i++) {
+        const left = rows[i];
+        const right = rows.slice(i + 1).find(row => row.timestamp > left.timestamp && row.soc - left.soc >= window);
+        if (!right) continue;
+        const seconds = (right.timestamp - left.timestamp) / 1000;
+        const power = (right.soc - left.soc) * capacity / 100 / (seconds / 3600);
+        if (Number.isFinite(power) && power > 0) points.push({
+            soc: (left.soc + right.soc) / 2, power_kw: power,
+            timestamp: (left.timestamp + right.timestamp) / 2,
+        });
+    }
+    return points;
+}
+
+export function socWindowSeconds(samples, from, to) {
+    if (from === null || to === null || from === "" || to === "" ||
+        typeof from === "boolean" || typeof to === "boolean") return null;
+    from = Number(from); to = Number(to);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to > 100 || to < from) return null;
+    const rows = comparisonSocTimeline(samples);
+    if (rows.length < 2 || from < rows[0].soc || to > Math.max(...rows.map(row => row.soc))) return null;
+    const crossing = target => {
+        if (rows[0].soc === target) return rows[0].timestamp;
+        for (let i = 1; i < rows.length; i++) {
+            const a = rows[i - 1], b = rows[i];
+            if (a.soc <= target && target <= b.soc && b.soc > a.soc)
+                return a.timestamp + (target - a.soc) / (b.soc - a.soc) * (b.timestamp - a.timestamp);
+        }
+        return null;
+    };
+    const begin = crossing(from), end = crossing(to);
+    return begin !== null && end !== null && end >= begin ? (end - begin) / 1000 : null;
+}
