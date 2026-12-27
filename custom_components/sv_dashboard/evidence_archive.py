@@ -180,4 +180,3 @@ def read_trip_recoveries(path):
         return result
     finally:
         db.close()
-
