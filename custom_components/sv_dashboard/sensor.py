@@ -465,6 +465,10 @@ class SvServerTripHistorySensor(SvMetricSensor):
                 if trip.get("distance_km") != 0:
                     continue
                 zero_rows.append(_packed_trip_row(trip))
+        model = history.data.get("range_calibration", {}) if history else {}
+        range_model = model if status["server_history_ready"] or model.get("calibration_source") in {
+            "server_archive", "local_observed"
+        } else {}
         data.update(
             {
                 "count": len(rows),
@@ -478,7 +482,7 @@ class SvServerTripHistorySensor(SvMetricSensor):
                 "archive_trip_rows": [_packed_trip_row(trip) for trip in archived_trips],
                 "archive_zero_trip_rows": [_packed_trip_row(trip) for trip in archived_zero],
                 "monthly_consumption": history.data.get("monthly_consumption", []) if status["server_history_ready"] else [],
-                "range_calibration": history.data.get("range_calibration", {}) if status["server_history_ready"] else {},
+                "range_calibration": range_model,
                 "source": status["server_history_source"],
                 **status,
             }

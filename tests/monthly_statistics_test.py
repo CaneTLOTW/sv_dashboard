@@ -64,11 +64,12 @@ for idx in range(80):
     thermal[m.interval_key((start,end))] = {"seconds": seconds, "degree_seconds": temp*seconds}
 fit = m.range_calibration(trips, thermal)
 assert fit["mode"] == "fitted", fit
-assert abs(fit["base_rate"] - 13) < .6 and abs(fit["cold_slope"] - .3) < .11
-# The new startup prior shrinks noisy estimates; this fixture need only
-# demonstrate improved forward predictions and bounded plausible parameters.
-assert 0 <= fit["startup_kwh"] <= 3
-assert fit["speed_slope"] == .7
+# All rows have the same 60 km/h speed, so base and speed are not
+# independently identifiable. Check their combined prediction, not the
+# coefficients separately. The independent prior test below uses <=50 km/h.
+assert abs(fit["base_rate"] + fit["speed_slope"]*m._speed_term(60) - 13) < .6
+assert abs(fit["cold_slope"] - .3) < .11
+assert abs(fit["startup_kwh"] - 1.25) <= .5
 assert fit["model_version"] == 2
 assert fit["holdout_error_rate"] < fit["holdout_baseline_error_rate"]
 assert m.range_calibration(trips, {})["mode"] == "scenario"
@@ -117,3 +118,9 @@ assert r["corrected_start_soc_count"] == 0 and r["reference_rate"] == 10
 assert m.range_calibration([{**row, "capacity_kwh": None}], {}, [charge])["mode"] == "unavailable"
 assert m.range_calibration([row], {}, [{**charge, "quality": "inferred"}])["corrected_start_soc_count"] == 0
 print("Range model v2 / sparse evidence tests passed")
+
+
+slow = [(20, 3.0, 15, 1800, at("2025-01-01T00:00:00")) for _ in range(25)]
+assert abs(m._fit(slow)[2] - .7) < 1e-10
+local = m.range_calibration(synthetic, thermal, timezone_name="Europe/Berlin", allow_fit=False)
+assert local["mode"] == "scenario" and local["fit_readiness"] == "local_only"

@@ -31,9 +31,13 @@ trip rows and monthly statistics retain their ordinary canonical provenance.
 For users without compatible paginated server history (e.g. SSDP last-trip-only),
 existing local trip capture is available where mapped entities support it, but
 the current server-calibration lifecycle is not a verified source for those
-vehicles. An explicit local-only/archival calibration path with qualified
-boundary evidence and lifecycle tests is a separate portability acceptance
-point; no fake server readiness or automatic import of owner-specific data.
+vehicles. The planning card now accepts a separately labelled archive model or qualified
+local-only scenario without claiming live server readiness. Local rows need
+consistent odometer/duration, recorded API or configured event capacity, a
+corroborated positive SOC/capacity energy and fresh explicit boundary observations;
+overlapping composites are rejected. Local-only is deliberately scenario-only
+until runtime acceptance on these vehicles. Neither source is mixed with the
+other. No fake server readiness or import of owner-specific data.
 No weather lookup, new upstream vehicle requests, new view or Lovelace resource.
 DC comparison uses existing Recorder/archived observations; no retrospective
 curve if only a total or inferred parking window exists. Battery-side estimates

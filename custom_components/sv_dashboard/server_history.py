@@ -43,7 +43,7 @@ from .trip_repair import (
     recover_local_odometer_gaps,
 )
 from .trip_speed import resolve_trip_speed
-from .trip_field_resolution import resolve_canonical_trip_fields
+from .trip_field_resolution import local_range_trip_rows, resolve_canonical_trip_fields
 from .entity_identity import vehicle_vin
 from .history_archive import empty_trip_archive, merge_trip_versions, archive_rows
 from .history_reconcile import (
@@ -1326,6 +1326,7 @@ class ServerHistoryManager:
                 retryable=True,
             )
             self.data["error"] = "upstream_vehicle_unavailable"
+            await self._async_range_fallback()
             await self._store.async_save(self._persistable_data())
             for entity in self._entities:
                 entity.async_write_ha_state()
@@ -1347,6 +1348,7 @@ class ServerHistoryManager:
                 capability="unsupported",
             )
             self.data["error"] = "server_history_unsupported"
+            await self._async_range_fallback()
             await self._store.async_save(self._persistable_data())
             for entity in self._entities:
                 entity.async_write_ha_state()
@@ -1456,6 +1458,7 @@ class ServerHistoryManager:
                 retryable=retryable,
             )
             _LOGGER.warning("Server trip history unavailable: %s", err)
+            await self._async_range_fallback()
             await self._store.async_save(self._persistable_data())
 
         for entity in self._entities:
@@ -1682,13 +1685,12 @@ class ServerHistoryManager:
         value = next((value for time, value in reversed(rows) if time <= timestamp and str(value).strip()), None)
         return str(value) if value is not None else None
 
-    async def _async_monthly_statistics(self) -> None:
-        """Derive monthly aggregates from current canonical rows and optional Recorder evidence."""
-        trips = self.data.get("trips", [])
+    async def _async_temperature_archive(self, trips: list[dict]) -> dict:
+        """Read existing Recorder observations; never fetch vehicle/weather data."""
         entity = self.entity_mapping.get("temperature")
         archive = self.data.get("monthly_temperature_archive", {})
         observations = []
-        if entity:
+        if entity and trips:
             try:
                 now = dt_util.utcnow()
                 history = await get_instance(self.hass).async_add_executor_job(
@@ -1706,11 +1708,45 @@ class ServerHistoryManager:
                 observations = []
         archive = observe_trip_temperatures(trips, observations, archive)
         self.data["monthly_temperature_archive"] = archive
+        return archive
+
+    async def _async_monthly_statistics(self) -> None:
+        """Derive monthly aggregates from canonical rows and optional Recorder evidence."""
+        trips = self.data.get("trips", [])
+        archive = await self._async_temperature_archive(trips)
         self.data["monthly_consumption"] = monthly_consumption(trips, archive, self.hass.config.time_zone)
-        self.data["range_calibration"] = await self.hass.async_add_executor_job(
+        model = await self.hass.async_add_executor_job(
             range_calibration, trips, archive, self.data.get("canonical_charges", []),
             self.hass.config.time_zone,
         )
+        self.data["range_calibration"] = {**model, "calibration_source": "server_history"}
+
+    async def _async_range_fallback(self) -> None:
+        """Planning-only fallback; never assert live server-history readiness."""
+        try:
+            timezone_name = self.hass.config.time_zone
+            trips = self.data.get("trips", [])
+            # Archive and live local data are distinct sources. Do not mix
+            # overlapping rows or silently count a physical journey twice.
+            if trips:
+                archive = await self._async_temperature_archive(trips)
+                model = await self.hass.async_add_executor_job(
+                    range_calibration, trips, archive, self.data.get("canonical_charges", []), timezone_name,
+                )
+                if model.get("mode") != "unavailable":
+                    self.data["range_calibration"] = {**model, "calibration_source": "server_archive"}
+                    return
+            local = local_range_trip_rows(getattr(self.metrics, "data", {}).get("trips", []))
+            archive = await self._async_temperature_archive(local)
+            # Local-only data can support a scenario. Do not claim equal fitted
+            # accuracy until the local-only lifecycle is independently validated.
+            from functools import partial
+            model = await self.hass.async_add_executor_job(
+                partial(range_calibration, local, archive, None, timezone_name, allow_fit=False),
+            )
+            self.data["range_calibration"] = {**model, "calibration_source": "local_observed"}
+        except Exception as err:
+            _LOGGER.debug("Could not derive SV planning-only range fallback: %s", err)
 
     async def _async_recorder_charges(self) -> list[dict[str, Any]]:
         """Rebuild observed historical sessions from local Recorder states.

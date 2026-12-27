@@ -400,6 +400,56 @@ def _corroborated_local_soc_energy(local: dict[str, Any] | None) -> float | None
     return round(energy, 3)
 
 
+def local_range_trip_rows(local_trips: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Qualify local-only observations for a clearly labelled range scenario.
+
+    This does not turn local trips into canonical server trips. Require the
+    persisted SOC/capacity relationship plus time-qualified boundary evidence;
+    do not backdate a current battery capacity or invent old temperature data.
+    """
+    candidates = []
+    for local in local_trips:
+        if not isinstance(local, dict) or not local.get("id"):
+            continue
+        if local.get("trip_type") in {"hybrid", "ice"} or local.get("capacity_source") not in {"api", "configured"}:
+            continue
+        energy = _corroborated_local_soc_energy(local)
+        if energy is None:
+            continue
+        start, end = _time(local.get("start_time")), _time(local.get("end_time"))
+        start_km, end_km = _number(local.get("start_mileage")), _number(local.get("end_mileage"))
+        distance = _number(local.get("distance_km"))
+        duration = _number(local.get("duration_seconds"))
+        if (
+            start is None or end is None or start >= end or start_km is None or end_km is None
+            or end_km <= start_km or distance is None or abs(end_km - start_km - distance) > .1
+            or duration is None or abs((end - start).total_seconds() - duration) > 5
+        ):
+            continue
+        observations = [_fresh_observation(local, "soc", edge) for edge in ("start", "end")]
+        if not all(obs and obs.get("timestamp_source") in {"stellantis", "home_assistant"} for obs in observations):
+            continue
+        start_soc = _number(local.get("soc_start", local.get("start_soc")))
+        end_soc = _number(local.get("soc_end", local.get("end_soc")))
+        if start_soc is None or end_soc is None or any(
+            abs(_number(obs["value"]) - value) > .01
+            for obs, value in zip(observations, (start_soc, end_soc))
+        ):
+            continue
+        candidates.append((start, end, {**local, "valid_for_statistics": True,
+                                         "energy_kwh": energy, "energy_estimated": True,
+                                         "energy_source": "sv_local_range_scenario"}))
+    # Duplicate/overlapping live composites are not independent trips.
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    overlaps = set()
+    for i, (start, end, _) in enumerate(candidates):
+        for j in range(i + 1, len(candidates)):
+            if candidates[j][0] >= end:
+                break
+            overlaps.update((i, j))
+    return [row for i, (_, _, row) in enumerate(candidates) if i not in overlaps]
+
+
 def _server_soc_capacity_energy(trip: dict[str, Any]) -> float | None:
     """Estimate energy only from a valid server trip and its historic capacity.
 

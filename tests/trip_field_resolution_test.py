@@ -774,6 +774,24 @@ def test_server_zero_recovers_energy_from_persisted_metrics_soc_fields():
     assert _rebuild(raw, local)["energy_kwh"] == 0
 
 
+def test_local_only_range_scenario_requires_qualified_boundary_evidence():
+    from sv_dashboard.trip_field_resolution import local_range_trip_rows
+    raw, local = _scenario()
+    local["id"] = "synthetic-local"
+    local["trip_type"] = "ev"
+    local["capacity_source"] = "api"
+    local["energy_kwh"] = 1.2
+    before = deepcopy(local)
+    rows = local_range_trip_rows([local])
+    assert len(rows) == 1 and rows[0]["energy_estimated"] is True
+    assert rows[0]["valid_for_statistics"] is True and local == before
+    for changes in ({"capacity_source": "last_api"}, {"boundary_evidence": {}},
+                    {"trip_type": "hybrid"}, {"energy_kwh": 7}):
+        assert local_range_trip_rows([{**local, **changes}]) == []
+    assert local_range_trip_rows([local, {**local, "id": "duplicate"}]) == []
+
+
 if __name__ == "__main__":
+    test_local_only_range_scenario_requires_qualified_boundary_evidence()
     test_missing_server_energy_uses_historic_capacity_without_conflict()
     run()

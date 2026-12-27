@@ -196,7 +196,7 @@ forward interval, never historical weather by assumption. Missing coverage
 remains unknown. A fitted speed coefficient is accepted only after independent
 earlier-days/day-sum validation; insufficient high-speed distance is explicitly
 extrapolated. Non-PSA/SSDP last-trip-only clients do not expose the paginated
-server history contract, so equivalent local-only calibration must be separately
-qualified before claiming parity. DC comparison requires completed observed
+server history contract, so local-only observations can provide a separately labelled conservative scenario,
+not an equivalent fitted model. The real local-only lifecycle remains unverified. DC comparison requires completed observed
 SOC timelines and capacity, not reconstructed parking windows. No inferred
 battery temperature or vehicle-specific charging behavior is introduced.

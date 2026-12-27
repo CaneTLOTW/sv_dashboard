@@ -280,7 +280,7 @@ def _calibration_energy(trip: dict, interval: tuple, observed_charges: list[tupl
 
 
 def range_calibration(trips: list[dict], temperatures: dict, charges: list[dict] | None = None,
-                      timezone_name: str = "UTC") -> dict:
+                      timezone_name: str = "UTC", *, allow_fit: bool = True) -> dict:
     """Return compact calibration only; no raw trips or locations in the model.
 
     Prefer a chronological holdout that beats a distance-only baseline.
@@ -352,6 +352,9 @@ def range_calibration(trips: list[dict], temperatures: dict, charges: list[dict]
         "min_temperature_c": min((row[2] for row in matched), default=None),
         "max_temperature_c": max((row[2] for row in matched), default=None),
     }
+    if not allow_fit:
+        result["fit_readiness"] = "local_only"
+        return result
     ordered = sorted(matched, key=lambda row: row[4])
     if not _cohort_ready(ordered):
         return result
