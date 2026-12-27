@@ -234,7 +234,7 @@ function numericOrNull(value) {
 
 function chargeFieldKnown(field, value) {
     if (field === "charge_type") return normalizeChargeType(value) !== null;
-    if (["duration_seconds", "soc_start", "soc_end", "capacity_kwh", "energy_kwh", "average_power_kw", "maximum_power_kw"].includes(field)) {
+    if (["duration_seconds", "soc_start", "soc_end", "capacity_kwh", "comparison_capacity_kwh", "energy_kwh", "average_power_kw", "maximum_power_kw"].includes(field)) {
         return numericOrNull(value) !== null;
     }
     if (field === "start" || field === "end") return Number.isFinite(timestampValue(value));
@@ -272,7 +272,7 @@ export function mergeChargeSessionEvidence(preferred, supplementary) {
         "end", "duration_seconds", "soc_end", "energy_kwh", "average_power_kw",
     ]);
     for (const field of [
-        "start", "end", "duration_seconds", "soc_start", "soc_end", "capacity_kwh",
+        "start", "end", "duration_seconds", "soc_start", "soc_end", "capacity_kwh", "comparison_capacity_kwh",
         "energy_kwh", "average_power_kw", "maximum_power_kw", "charge_type",
     ]) {
         const preferredKnown = chargeFieldKnown(field, result[field]);
@@ -336,6 +336,7 @@ export function buildLocalChargeSessions(resultStates = []) {
             soc_start: numericOrNull(attrs.soc_start),
             soc_end: numericOrNull(attrs.soc_end),
             capacity_kwh: numericOrNull(attrs.capacity_kwh),
+            comparison_capacity_kwh: positiveCapacity(attrs.capacity_kwh),
             energy_kwh: numericOrNull(attrs.energy_kwh),
             average_power_kw: numericOrNull(attrs.average_power_kw),
             maximum_power_kw: numericOrNull(attrs.maximum_power_kw),
@@ -544,6 +545,9 @@ export function buildChargeSessions({
             soc_start: startSoc,
             soc_end: endSoc,
             capacity_kwh: capacity,
+            // A future Recorder capacity or a current configured fallback is
+            // not historical capacity for the comparison.
+            comparison_capacity_kwh: capacityState && capacityState.timestamp <= interval.start ? measuredCapacity : null,
             energy_kwh: energy,
             average_power_kw: averagePower,
             maximum_power_kw: maximumPower,
@@ -633,8 +637,8 @@ export function comparisonSocTimeline(samples = []) {
 }
 
 export function smoothedSocPower(samples, capacityKwh, windowPercent = 5) {
-    const capacity = positiveCapacity(capacityKwh), window = Number(windowPercent);
-    if (capacity === null || !Number.isFinite(window) || window <= 0 || window > 100) return [];
+    const capacity = numericOrNull(capacityKwh), window = Number(windowPercent);
+    if (capacity === null || capacity <= 0 || typeof capacityKwh === "boolean" || !Number.isFinite(window) || window <= 0 || window > 100) return [];
     const rows = comparisonSocTimeline(samples), points = [];
     for (let i = 0; i < rows.length; i++) {
         const left = rows[i];
@@ -668,4 +672,60 @@ export function socWindowSeconds(samples, from, to) {
     };
     const begin = crossing(from), end = crossing(to);
     return begin !== null && end !== null && end >= begin ? (end - begin) / 1000 : null;
+}
+
+
+// Select only completed, explicitly DC sessions with genuine SOC observations
+// and capacity attached to the session (or its own recorded samples).
+export function dcComparisonSeries(session, recorderSoc = []) {
+    if (!session || normalizeChargeType(session.charge_type) !== "DC" || session.active || session.time_window ||
+        (session.quality && session.quality !== "observed")) return null;
+    const start = timestampValue(session.start), end = timestampValue(session.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+    const stored = (Array.isArray(session.samples) ? session.samples : []).filter(row => {
+        const time = normalizeHistoryState({last_updated:row?.received_at}).timestamp;
+        return Number.isFinite(time) && start <= time && time <= end;
+    });
+    let capacity = numericOrNull(session.comparison_capacity_kwh);
+    if (!(capacity > 0)) {
+        const caps = stored.map(row => numericOrNull(row.capacity_kwh)).filter(value => value > 0);
+        capacity = caps.length && Math.max(...caps) - Math.min(...caps) <= .1 ? caps[0] : null;
+    }
+    if (!(capacity > 0)) return null;
+    let samples = stored, points = smoothedSocPower(samples, capacity);
+    if (points.length < 2) {
+        samples = normalizedStates(recorderSoc).filter(row => row.timestamp >= start && row.timestamp <= end && validSoc(row) !== null)
+            .map(row => ({received_at:new Date(row.timestamp).toISOString(),soc:validSoc(row)}));
+        points = smoothedSocPower(samples, capacity);
+    }
+    if (points.length < 2) return null;
+    const timeline = comparisonSocTimeline(samples);
+    const from = timeline[0].soc, to = Math.max(...timeline.map(row=>row.soc));
+    const duration = (end - start)/1000;
+    const startSoc = numericOrNull(session.soc_start), endSoc = numericOrNull(session.soc_end);
+    const average = startSoc !== null && endSoc !== null && 0 <= startSoc && startSoc < endSoc && endSoc <= 100
+        ? (endSoc-startSoc)*capacity/100/(duration/3600) : null;
+    return {session, samples, points, from, to, duration, average, capacity};
+}
+
+export function commonSocWindow(series = []) {
+    if (series.length < 2) return null;
+    const from = Math.max(...series.map(row=>row.from)), to = Math.min(...series.map(row=>row.to));
+    if (!(to > from)) return null;
+    const seconds = series.map(row=>socWindowSeconds(row.samples,from,to));
+    return seconds.every(value=>value!==null)?{from,to,seconds}:null;
+}
+
+export function comparisonPowerAtSoc(points, soc) {
+    const rows = [...points].sort((a,b)=>a.soc-b.soc);
+    if (!Number.isFinite(soc) || !rows.length || soc < rows[0].soc || soc > rows.at(-1).soc) return null;
+    for (let i=0;i<rows.length;i++) {
+        const b=rows[i];
+        if (soc===b.soc) return b.power_kw;
+        if (soc<b.soc && i>0) {
+            const a=rows[i-1];
+            return a.power_kw+(soc-a.soc)/(b.soc-a.soc)*(b.power_kw-a.power_kw);
+        }
+    }
+    return null;
 }

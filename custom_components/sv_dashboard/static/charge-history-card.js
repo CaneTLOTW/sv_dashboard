@@ -1,5 +1,6 @@
 import { LitElement, html, css, nothing } from "./vendor-lit.js?v=0.6.0-beta.7";
-import { buildChargeCurve, buildChargeSessions, buildLocalChargeSessions, chargeSessionId, findChargeSession, groupPluggedChargeSessions, mergeChargeSessionEvidence, mergeChargeSessions, samePhysicalChargeSession, storedSocHistoryStates } from "./charge-history-core.js?v=0.7.3-beta.29";
+import { buildChargeCurve, buildChargeSessions, buildLocalChargeSessions, chargeSessionId, findChargeSession, groupPluggedChargeSessions, mergeChargeSessionEvidence, mergeChargeSessions, samePhysicalChargeSession, storedSocHistoryStates, dcComparisonSeries, commonSocWindow, comparisonPowerAtSoc } from "./charge-history-core.js?v=0.7.3-beta.33";
+import { rangeChargeText } from "./i18n-range-charge.js?v=0.7.3-beta.33";
 import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.29";
 
 import { HistoryBrowser, historyBrowserStyles } from "./history-browser.js?v=0.7.3-beta.29";
@@ -102,6 +103,7 @@ function deriveServerChargeDisplay(charge, fallbackCapacity = null) {
     return {
         ...charge,
         capacity_kwh: capacity,
+        comparison_capacity_kwh: Number(charge.capacity_kwh) > 0 ? Number(charge.capacity_kwh) : null,
         start: observed ? charge.start_time : charge.window_start,
         end: observed ? charge.end_time : null,
         duration_seconds: observed ? charge.charging_duration_seconds : null,
@@ -663,6 +665,15 @@ class CodexStellantisChargeCurveCardV1 extends LitElement {
 
 customElements.define("sv-dashboard-charge-curve-card", CodexStellantisChargeCurveCardV1);
 
+// Only an explicitly present Celsius ambient observation is shown; never
+// substitute battery temperature or current weather.
+function numericAmbient(session) {
+    const raw=session?.ambient_temperature_c;
+    if(raw===null||raw===undefined||raw===""||typeof raw==="boolean")return null;
+    const value=Number(raw);
+    return Number.isFinite(value)&&value>=-70&&value<=70?value:null;
+}
+
 class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
     static properties = {
         _hass: { state: true },
@@ -670,6 +681,9 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
         _sessions: { state: true },
         _history: { state: true },
         _selectedId: { state: true },
+        _comparisonMode: { state: true },
+        _comparisonIds: { state: true },
+        _comparisonSoc: { state: true },
         _selectionMissing: { state: true },
         _loading: { state: true },
         _error: { state: true },
@@ -691,6 +705,14 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
         .curve { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
         .point { stroke: var(--card-background-color); stroke-width: 1.5; }
         .hint { display: block; margin-top: 8px; color: var(--secondary-text-color); font-size: var(--ha-font-size-xs); }
+        .comparison-toggle{margin:10px 0;padding:8px 12px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;cursor:pointer}
+        .comparison-toggle[aria-pressed=true]{border-color:var(--primary-color)}
+        .comparison-options{border:0;padding:0;margin:8px 0;max-height:180px;overflow:auto;min-width:0}
+        .comparison-options label{display:flex;align-items:center;gap:7px;padding:4px 0;min-width:0;overflow-wrap:anywhere;font-size:12px}
+        .comparison-options input{accent-color:var(--primary-color)}
+        .comparison-legend{display:grid;gap:8px}.comparison-row{border:1px solid var(--divider-color);border-radius:8px;padding:8px;min-width:0;font-size:12px;overflow-wrap:anywhere}
+        .comparison-line{display:flex;gap:7px;align-items:center}.comparison-key{width:24px;flex-shrink:0;height:8px}
+        .comparison-cursor{width:100%;accent-color:var(--primary-color);min-height:28px}.comparison-chart{touch-action:pan-y}.comparison-chart .cursor{stroke:var(--primary-text-color);stroke-dasharray:3 3;stroke-width:1}
         @media (max-width: 500px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     `;
 
@@ -699,6 +721,7 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
         this._selectionChanged = (event) => {
             const selectionKey = event.detail?.selection_key;
             if (selectionKey && selectionKey !== this._selectionKey()) return;
+            this._comparisonMode = false;
             this._applyStoredSelection();
         };
         window.addEventListener("sv-dashboard-charge-selection-changed", this._selectionChanged);
@@ -712,6 +735,12 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
     setConfig(config) {
         if (!config.charging_entity || !config.soc_entity) {
             throw new Error("charging_entity and soc_entity must be specified");
+        }
+        if (this._config?.charging_entity !== config.charging_entity) {
+            this._comparisonMode = false;
+            this._comparisonIds = undefined;
+            this._comparisonStyles = new Map();
+            this._comparisonCache = undefined;
         }
         this._config = {
             hours_to_show: 2160,
@@ -966,6 +995,68 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
         </svg>`;
     }
 
+    _comparisonChoices(sessions) {
+        if (this._config.include_active || this._config.compare_dc === false) return [];
+        if (this._comparisonCache?.sessions === sessions && this._comparisonCache?.history === this._history)
+            return this._comparisonCache.choices;
+        const choices = sessions.map(session=>dcComparisonSeries(session,this._history?.soc??[])).filter(Boolean);
+        this._comparisonStyles ??= new Map();
+        const colors=["#0072b2","#d55e00","#009e73","#a24bc8","#b47700","#6378d0"];
+        const dashes=["","8 4","2 4","9 3 2 3","12 3 2 3","6 3 2 3 2 3","3 2 7 2","12 5","5 5"];
+        for (const choice of choices) {
+            if (!this._comparisonStyles.has(choice.session.id)) {
+                const index=this._comparisonStyles.size;
+                this._comparisonStyles.set(choice.session.id,{color:colors[index%colors.length],dash:dashes[Math.floor(index/colors.length)%dashes.length]});
+            }
+            choice.style=this._comparisonStyles.get(choice.session.id);
+        }
+        this._comparisonCache={sessions,history:this._history,choices};
+        return choices;
+    }
+
+    _toggleComparison(id,checked,selected) {
+        const next=checked?[...selected,id]:selected.filter(value=>value!==id);
+        this._comparisonIds=[...new Set(next)].slice(0,3);
+    }
+
+    _comparisonPointer(event) {
+        const svg=event.currentTarget;
+        const transform=svg.getScreenCTM?.();
+        if (!transform || !svg.createSVGPoint) return;
+        const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
+        const local=point.matrixTransform(transform.inverse());
+        this._comparisonSoc=Math.max(0,Math.min(100,Math.round((local.x-48)/656*100)));
+    }
+
+    _comparisonChart(series, selected, u, text) {
+        const chosen=series.filter(row=>selected.includes(row.session.id));
+        if (chosen.length<2) return html`<p class="muted">${u.comparisonLimit}</p>`;
+        const width=720,height=235,left=48,right=16,top=18,bottom=34;
+        const yMax=Math.max(5,Math.ceil(Math.max(...chosen.flatMap(row=>row.points.map(point=>point.power_kw)))/5)*5);
+        const x=soc=>left+soc/100*(width-left-right), y=power=>top+(1-power/yMax)*(height-top-bottom);
+        const common=commonSocWindow(chosen);
+        const soc=this._comparisonSoc??Math.round(common?(common.from+common.to)/2:50);
+        const fmt=(value,digits=1)=>value===null||value===undefined?"—":this._number(value,digits);
+        const ambientLabel=textFor(this._config,"dashboard").monthlyAmbient;
+        return html`
+          <svg class="chart comparison-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${text.powerOverSoc}" @pointermove=${this._comparisonPointer} @pointerdown=${this._comparisonPointer}>
+            ${[0,yMax/2,yMax].map(value=>html`<line class="grid" x1="${left}" y1="${y(value)}" x2="${width-right}" y2="${y(value)}"></line><text class="axis" x="4" y="${y(value)+4}">${fmt(value,0)} kW</text>`)}
+            ${[0,25,50,75,100].map(value=>html`<text class="axis" text-anchor="${value===0?"start":value===100?"end":"middle"}" x="${x(value)}" y="${height-10}">${value} %</text>`)}
+            ${chosen.map(row=>html`<path class="curve" style="stroke:${row.style.color};stroke-dasharray:${row.style.dash||"none"}" d="${row.points.map((point,index)=>`${index?"L":"M"}${x(point.soc).toFixed(1)},${y(point.power_kw).toFixed(1)}`).join(" ")}"></path>`)}
+            <line class="cursor" x1="${x(soc)}" x2="${x(soc)}" y1="${top}" y2="${height-bottom}"></line>
+          </svg>
+          <label class="muted">SoC ${soc} %<input class="comparison-cursor" aria-label="SoC" type="range" min="0" max="100" step="1" .value="${String(soc)}" @input=${event=>this._comparisonSoc=Number(event.target.value)}></label>
+          <span class="hint">${u.socPower}</span>
+          <div class="comparison-legend">
+          ${chosen.map((row,index)=>html`<div class="comparison-row">
+            <div class="comparison-line"><svg class="comparison-key" viewBox="0 0 24 8" aria-hidden="true"><line x1="0" x2="24" y1="4" y2="4" stroke="${row.style.color}" stroke-width="3" stroke-dasharray="${row.style.dash||"none"}"></line></svg><strong>${this._formatSession(row.session)}</strong></div>
+            <div>${soc} %: ${fmt(comparisonPowerAtSoc(row.points,soc))} kW · ${text.duration}: ${this._duration(row.duration)} · Ø ${fmt(row.average)} kW</div>
+            ${common?html`<div>${u.common} ${fmt(common.from,0)}–${fmt(common.to,0)} %: ${this._duration(common.seconds[index])}</div>`:nothing}
+            ${numericAmbient(row.session)!==null?html`<div>${ambientLabel}: ${fmt(numericAmbient(row.session))} °C</div>`:nothing}
+          </div>`)}
+          </div>`;
+    }
+
     render() {
         if (!this._config) return nothing;
         const sessions = this._sessions ?? [];
@@ -995,13 +1086,20 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
                     : null
             : null;
         const type = curve?.charge_type !== "—" ? curve?.charge_type : selected?.charge_type;
-        const text = textFor(this._config, "chargeHistory");
+        const text = textFor(this._config, "chargeHistory"), u=rangeChargeText(this._config);
+        const choices=this._comparisonChoices(sessions);
+        const compare=Boolean(this._comparisonMode&&choices.length>=2);
+        const available=new Set(choices.map(row=>row.session.id));
+        const retained=(this._comparisonIds??[]).filter(id=>available.has(id));
+        const compared=this._comparisonIds===undefined||!retained.length?choices.slice(0,2).map(row=>row.session.id):retained;
         return html`<ha-card>
             <div class="card-content">
                 <div class="header"><span class="title">${this._config.title || text.curve}</span><span class="muted">${sessions.length} ${text.sessions}</span></div>
+                ${choices.length>=2?html`<button class="comparison-toggle" aria-pressed="${compare}" @click=${()=>this._comparisonMode=!compare}>${compare?u.single:u.compare}</button>`:nothing}
+                ${compare?html`<fieldset class="comparison-options"><legend class="muted">${u.comparisonLimit}</legend>${choices.map(row=>html`<label><input type="checkbox" .checked=${compared.includes(row.session.id)} ?disabled=${!compared.includes(row.session.id)&&compared.length>=3} @change=${event=>this._toggleComparison(row.session.id,event.target.checked,compared)}>${this._formatSession(row.session)}</label>`)}</fieldset>${this._comparisonChart(choices,compared,u,text)}`:nothing}
                 ${this._loading && !sessions.length ? html`<p class="muted">${text.loading}</p>` : nothing}
                 ${this._error ? html`<p class="error">${text.error} ${this._error}</p>` : nothing}
-                ${sessions.length ? html`
+                ${!compare&&sessions.length ? html`
                     <select aria-label="${text.selectSession}" @change=${this._selectSession}>
                         ${sessions.map((session) => html`<option value="${session.id}" ?selected=${session.id === selectedId}>${this._formatSession(session)}</option>`)}
                     </select>
@@ -1016,7 +1114,7 @@ class CodexStellantisChargeCurveBrowserCardV1 extends LitElement {
                         ${this._chart(curve?.points ?? [], type)}
                         <span class="hint">${type} · ${text.browserHint}</span>
                     ` : nothing}
-                ` : !this._loading && !this._error ? html`<p class="muted">${text.empty}</p>` : nothing}
+                ` : !compare && !this._loading && !this._error ? html`<p class="muted">${text.empty}</p>` : nothing}
             </div>
         </ha-card>`;
     }

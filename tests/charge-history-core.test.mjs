@@ -311,3 +311,23 @@ test("DC comparison smooths five SOC points and interpolates shared coverage wit
     const invalid=[...samples,{received_at:new Date(start+300000).toISOString(),soc:0}];
     assert.deepEqual(smoothedSocPower(invalid,40),smoothedSocPower(samples,40));
 });
+
+
+test("DC comparison requires observed session capacity and genuine shared SOC coverage",async()=>{
+    const {dcComparisonSeries,commonSocWindow,comparisonPowerAtSoc}=await import("../custom_components/sv_dashboard/static/charge-history-core.js");
+    const start=Date.parse("2025-01-01T00:00:00Z");
+    const sample=(soc,i)=>({soc,received_at:new Date(start+i*120000).toISOString()});
+    const make=values=>({id:"synthetic",start:new Date(start).toISOString(),end:new Date(start+120000*(values.length-1)).toISOString(),charge_type:"DC",quality:"observed",comparison_capacity_kwh:40,soc_start:values[0],soc_end:values.at(-1),samples:values.map(sample)});
+    const a=make([20,25,30,35,40,45,50,55,60]);
+    const b=make([30,35,40,45,50,55,60,65,70]);
+    const s=dcComparisonSeries(a),t=dcComparisonSeries(b);
+    assert.ok(s&&t);assert.deepEqual(commonSocWindow([s,t]),{from:30,to:60,seconds:[720,720]});
+    assert.equal(comparisonPowerAtSoc(s.points,10),null);
+    assert.equal(comparisonPowerAtSoc(s.points,40),60);
+    assert.equal(dcComparisonSeries({...a,active:true}),null);
+    assert.equal(dcComparisonSeries({...a,charge_type:"AC"}),null);
+    assert.equal(dcComparisonSeries({...a,quality:"inferred"}),null);
+    assert.equal(dcComparisonSeries({...a,comparison_capacity_kwh:null,capacity_kwh:40}),null);
+    assert.equal(dcComparisonSeries({...a,samples:[]}),null);
+    assert.equal(commonSocWindow([s,dcComparisonSeries(make([65,70,75,80,85]))]),null);
+});
