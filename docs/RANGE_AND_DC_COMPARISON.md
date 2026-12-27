@@ -104,3 +104,29 @@ remain unchanged. The archive is per vehicle; missing or failed optional
 journal reads/writes must not block existing server history. Runtime checks
 must establish actual archive counts, digest integrity and new-statistics
 readback, not merely a successful frontend load.
+
+
+## Operator-selected trip recovery compatibility (beta.35)
+
+The deployed beta.26 recovery commit 383b16e16f8775934f93e73e6a7fe50994f17048
+used immutable `operator_local_trip_recovery` records in the existing evidence
+journal. Keep that read path when updating from the deployed branch. Read
+selected originals with a read-only SQLite connection, matching digest and ID,
+rejecting conflicting revisions. These observations participate only in the
+existing uniquely corroborated odometer-gap resolver, not in general server
+field backfill. A valid live record with the same ID wins. Rebuild after loading
+the recovery evidence even when raw server rows have not changed, including
+offline startup. When the server later supplies the corresponding real trip,
+the derived gap is no longer counted. Monthly consumption, range and compact
+statistics snapshots use the same resulting cohort; no duplicate observations
+or invented server IDs. A failed read is exposed and must not overwrite the
+previous committed server-statistics cohort. Original evidence and raw server
+archives remain immutable. The existing offline import utility is retained
+for compatibility; normal installation does not invoke it.
+
+Runtime acceptance: read the aggregate `operator_trip_recovery_status`,
+`operator_trip_recovery_count`, `recovered_local_count` and the privately
+verified prior restored journeys. Compare against the original archived
+evidence and the new cohort; a later corroborating real server trip can
+replace a derived gap without changing physical totals. No test import,
+forced sync, or private trip data in GitHub. See #134/#146.

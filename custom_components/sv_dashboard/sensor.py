@@ -486,6 +486,8 @@ class SvServerTripHistorySensor(SvMetricSensor):
                 "monthly_consumption": history.data.get("monthly_consumption", []) if monthly_ready else [],
                 "monthly_statistics_source": statistics_source,
                 "statistics_archive": history.data.get("statistics_archive", {}) if history else {},
+                "operator_trip_recovery_status": history.data.get("operator_trip_recovery_status", "not_initialized") if history else "not_initialized",
+                "operator_trip_recovery_count": history.data.get("operator_trip_recovery_count") if history else None,
                 "range_calibration": range_model,
                 "source": status["server_history_source"],
                 **status,

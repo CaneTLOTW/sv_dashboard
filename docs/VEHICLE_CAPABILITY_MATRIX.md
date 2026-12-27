@@ -200,3 +200,14 @@ server history contract, so local-only observations can provide a separately lab
 not an equivalent fitted model. The real local-only lifecycle remains unverified. DC comparison requires completed observed
 SOC timelines and capacity, not reconstructed parking windows. No inferred
 battery temperature or vehicle-specific charging behavior is introduced.
+
+
+## Operator-selected recovery (2026-12-28)
+
+The owner runtime on 383b16e was reported to contain the operator-selected
+SQLite trip reader absent from beta.34; this is a package compatibility
+regression, not new evidence of a particular vehicle capability. Beta.35
+restores the original gap-only recovery path with immutable evidence,
+unambiguous matching, duplicate prevention and compact-statistics tests.
+Actual recovered-trip display and cohort coverage still require acceptance
+against the owner archive; no model-specific behavior is inferred.

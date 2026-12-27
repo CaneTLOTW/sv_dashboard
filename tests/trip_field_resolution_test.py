@@ -840,6 +840,119 @@ def test_sqlite_statistics_fallback_preserves_history_readiness_and_raw_rows():
         assert manager.data["server_trips_raw"][0]["id"] == "invalid"
 
 
+def test_operator_trip_recovery_survives_startup_and_statistic_rebuild():
+    """Actual persisted evidence + unchanged raw archive, including offline startup."""
+    import asyncio
+    import tempfile
+    from sv_dashboard.evidence_archive import TRIP_RECOVERY_KIND, encode, write_records, read_trip_recoveries
+    from sv_dashboard.history_archive import empty_trip_archive, merge_trip_versions
+    from sv_dashboard.statistics_archive import read_statistics_snapshot
+    from sv_dashboard.monthly_statistics import monthly_consumption
+
+    async def executor(function, *args):
+        return function(*args)
+
+    async def flush():
+        return True
+
+    def raw(identity, start, end, mileage, level):
+        return {"id": identity, "startedAt": start, "stoppedAt": end,
+                "startMileage": mileage, "distance": 10, "duration": 1200,
+                "startEnergies": [{"type": "Electric", "level": level}],
+                "endEnergies": [{"type": "Electric", "level": level - 4}],
+                "energyConsumptions": [{"type": "Electric", "consumption": 1500}]}
+
+    left = raw("synthetic-left", "2025-01-01T10:00:00Z", "2025-01-01T10:20:00Z", 1000, 80)
+    right = raw("synthetic-right", "2025-01-01T11:00:00Z", "2025-01-01T11:20:00Z", 1020, 72)
+    local = {"id": "synthetic-selected", "start_time": "2025-01-01T10:30:00Z",
+             "end_time": "2025-01-01T10:50:00Z", "duration_seconds": 1200,
+             "start_mileage": 1010, "end_mileage": 1020, "distance_km": 10,
+             "energy_kwh": 1.5, "capacity_kwh": 40, "soc_start": 76, "soc_end": 72}
+    originals = deepcopy([left, right])
+    archived = merge_trip_versions(empty_trip_archive(), originals)
+    saved = []
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "evidence.sqlite3"
+        write_records(path, [encode(TRIP_RECOVERY_KIND, local["id"], local)])
+        manager = object.__new__(MODULE.ServerHistoryManager)
+        manager.entity_mapping = {"battery": "sensor.fixture"}
+        manager.metrics = types.SimpleNamespace(data={"trips": [], "charges": []},
+            capabilities={"electric_energy": True, "fuel": False},
+            evidence_archive=types.SimpleNamespace(started=True, path=path, async_flush=flush))
+        manager.hass = types.SimpleNamespace(async_add_executor_job=executor,
+            config=types.SimpleNamespace(time_zone="UTC"))
+        manager.data = manager._empty_data()
+        manager._curve_data = manager._empty_curve_data()
+        manager._entities = []
+        manager._operator_trip_recoveries = []
+        manager._capacity_for_trip = lambda _raw: (40, "fixture_capacity")
+        manager._resolve_upstream = lambda: (None, None)
+        manager._load_curve_store = flush
+
+        stored = {**manager._empty_data(), "server_trips_raw": deepcopy(originals)}
+        async def load():
+            return deepcopy(stored)
+        async def load_archive():
+            return deepcopy(archived)
+        async def save(data):
+            saved.append(deepcopy(data))
+        manager._store = types.SimpleNamespace(async_load=load, async_save=save)
+        manager._trip_archive_store = types.SimpleNamespace(async_load=load_archive, async_save=save)
+
+        # Raw history is already present and equal to the independent archive.
+        # Startup must still rebuild before the upstream availability check.
+        asyncio.run(manager._async_initialize_once())
+        assert manager.data["server_history_ready"] is False
+        assert manager.data["operator_trip_recovery_status"] == "ok"
+        assert manager.data["operator_trip_recovery_count"] == 1
+        assert [row["id"] for row in manager.data["recovered_local_trips"]] == ["local-gap:synthetic-selected"]
+        assert len(manager.data["canonical_trips"]) == 2
+        assert len(manager.data["trips"]) == 3
+        assert manager.data["server_trips_raw"] == originals
+        assert read_trip_recoveries(path) == [local]
+        snapshot = read_statistics_snapshot(path, "server")
+        assert len(snapshot[0]) == 3
+        assert snapshot[0][1]["energy_estimated"] is True
+        row, = monthly_consumption(snapshot[0], snapshot[1], "UTC")
+        assert row["trip_count"] == 3 and row["distance_km"] == 30
+        assert row["energy_kwh"] == 4.5
+        assert manager.data["range_calibration"]["trip_count"] == 3
+
+        # A copy in the current metrics working set must not make the gap
+        # ambiguous or count the journey twice. Repeated rebuild is idempotent.
+        manager.metrics.data["trips"] = [deepcopy(local)]
+        manager._rebuild_canonical()
+        manager._rebuild_canonical()
+        assert len(manager.data["recovered_local_trips"]) == 1
+        asyncio.run(manager._async_monthly_statistics())
+        assert len(read_statistics_snapshot(path, "server")[0]) == 3
+
+        # If the server subsequently supplies that exact physical journey,
+        # the derived gap disappears; only the real server trip is counted.
+        middle = raw("synthetic-middle", local["start_time"], local["end_time"], 1010, 76)
+        manager.data["server_trips_raw"] = [left, middle, right]
+        manager._rebuild_canonical()
+        assert manager.data["recovered_local_trips"] == []
+        assert len(manager.data["trips"]) == 3
+        asyncio.run(manager._async_monthly_statistics())
+        snapshot = read_statistics_snapshot(path, "server")
+        assert len(snapshot[0]) == 3
+        assert all(not trip["energy_estimated"] for trip in snapshot[0])
+        assert read_trip_recoveries(path) == [local]
+        assert manager.data["server_trips_raw"] == [left, middle, right]
+
+        # A failed read cannot erase the previously read selection or
+        # replace the last complete committed statistics cohort.
+        manager.metrics.evidence_archive.path = Path(directory) / "missing.sqlite3"
+        assert asyncio.run(manager._async_load_operator_trip_recoveries()) is False
+        assert manager.data["operator_trip_recovery_status"] == "read_failed"
+        assert manager._operator_trip_recoveries == [local]
+        manager.metrics.evidence_archive.path = path
+        asyncio.run(manager._async_save_statistics("server", [], {}, []))
+        assert read_statistics_snapshot(path, "server") == snapshot
+        assert manager.data["statistics_archive"]["status"] == "recovery_read_failed"
+
+
 if __name__ == "__main__":
     test_sqlite_statistics_fallback_preserves_history_readiness_and_raw_rows()
     test_local_only_range_scenario_requires_qualified_boundary_evidence()
