@@ -668,7 +668,7 @@ class SvDashboardStrategy extends HTMLElement {
         canonicalMileage ? { type: "statistics-graph", title: strings.drivenDistanceHistory, entities: [canonicalMileage], days_to_show: LONG_TERM_STATISTICS_DAYS, period: "month", stat_types: ["change"], chart_type: "bar", hide_legend: true, grid_options: { columns: "full", rows: 5 } } : null,
         supportsElectric && trailingElectricConsumption ? { type: "statistics-graph", title: strings.consumptionHistory, entities: [trailingElectricConsumption], days_to_show: LONG_TERM_STATISTICS_DAYS, period: "week", stat_types: ["mean"], chart_type: "line", hide_legend: true, grid_options: { columns: "full", rows: 5 } } : null,
         supportsElectric && !supportsDualEnergy && serverTripEntity ? { type: "custom:sv-dashboard-monthly-statistics-card", entity: serverTripEntity, grid_options: { columns: "full" } } : null,
-        supportsElectric && !supportsDualEnergy && serverTripEntity ? { type: "custom:sv-dashboard-range-calculator-card", entity: serverTripEntity, soc_entity: entity("battery"), soh_entity: entity("battery_health_capacity"), capacity_entity: entity("battery_capacity"), temperature_entity: entity("temperature"), grid_options: { columns: "full" } } : null,
+        supportsElectric && !supportsDualEnergy && serverTripEntity ? { type: "custom:sv-dashboard-range-calculator-card", entity: serverTripEntity, soc_entity: entity("battery"), soh_entity: entity("battery_health_capacity"), capacity_entity: entity("battery_capacity"), temperature_entity: entity("temperature"), range_entity: entity("autonomy"), grid_options: { columns: "full" } } : null,
         supportsFuel && trailingFuelConsumption ? { type: "statistics-graph", title: strings.trailingFuelConsumption, entities: [trailingFuelConsumption], days_to_show: LONG_TERM_STATISTICS_DAYS, period: "week", stat_types: ["mean"], chart_type: "line", hide_legend: true, grid_options: { columns: "full", rows: 5 } } : null,
         supportsFuel && entity("fuel_consumption_instant") ? { type: "statistics-graph", title: strings.fuelConsumption, entities: [entity("fuel_consumption_instant")], days_to_show: LONG_TERM_STATISTICS_DAYS, period: "week", stat_types: ["mean"], chart_type: "line", hide_legend: true, grid_options: { columns: "full", rows: 5 } } : null,
       ];
@@ -715,6 +715,7 @@ class SvDashboardStrategy extends HTMLElement {
               markdown(strings.chargeCurvesIntro.replace("{days}", Math.round(historyHours / 24))),
               {
                 type: "custom:sv-dashboard-charge-curve-browser-card",
+                compare_dc: !supportsDualEnergy,
                 title: strings.selectChargeCurve,
                 charging_entity: entity("battery_charging"),
                 soc_entity: entity("battery"),
