@@ -276,3 +276,14 @@ test("dashboard strategy uses catalog strings without binary German branches", (
   }
   assert.doesNotMatch(strategy, /Zeit unbekannt|seit gerade eben|Verbunden|Getrennt|ABRP Live-Daten/);
 });
+
+
+test("range and DC comparison labels cover every supported language", async () => {
+  const { RANGE_CHARGE_TEXT } = await import("../custom_components/sv_dashboard/static/i18n-range-charge.js");
+  assert.deepEqual(Object.keys(RANGE_CHARGE_TEXT).sort(), [...LANGUAGES].sort());
+  const keys = Object.keys(RANGE_CHARGE_TEXT.en).sort();
+  for (const language of LANGUAGES) {
+    assert.deepEqual(Object.keys(RANGE_CHARGE_TEXT[language]).sort(), keys);
+    for (const value of Object.values(RANGE_CHARGE_TEXT[language])) assert.ok(typeof value === "string" && value.trim());
+  }
+});

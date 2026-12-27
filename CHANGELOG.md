@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3-beta.33 — Evidence-based range and DC charging comparison
+
+- Use qualified historical battery capacity and server SOC boundaries to estimate missing trip energy, after local evidence and without modifying raw records. Monthly energy coverage and estimated-energy share can increase; measured-only statistics retain their previous semantics.
+- Calibrate consumption, cold-start and speed effects against earlier-day trip observations with walk-forward validation. Expose data coverage, extrapolation and separate archive/local-only scenarios instead of requiring a complete historical import.
+- Add 50/80/100 km/h average-speed range presets and a separate vehicle-reported autonomy figure; compare up to three completed observed DC charging sessions in the existing charging history view. No new vehicle requests or dashboard views. Hybrid and AC behavior remains unchanged.
+
 ## 0.7.3-beta.32 — Hero review and native 80% limit
 
 - Finish the compact Hero's first render even when the selected vehicle disappears while Home Assistant's card helpers load; avoid mounting a detached implementation.

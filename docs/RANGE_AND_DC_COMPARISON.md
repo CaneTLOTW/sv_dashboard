@@ -45,3 +45,24 @@ are not charger measurements or battery temperature.
 
 Private real-history validation occurs only on the owner HA installation,
 after backup and approval; public tests use synthetic fixtures.
+
+
+## Dashboard and acceptance
+
+The existing range card shows a mixed-speed estimate to the selected reserve,
+three average-speed presets, the separate reported vehicle range (different
+reserve assumptions), the scenario/model status and evidence coverage. Archive
+and local-only scenarios are identified explicitly. The existing charge-history
+browser enables comparison only when two or more eligible completed DC sessions
+exist; up to three sessions, common observed SOC interval, battery-side estimated
+power and interpolated interval time. Existing single-session and active charging
+views remain available; the generated dual-energy dashboard disables comparison.
+
+Acceptance: validate with synthetic fixtures first, then on the owner's existing
+HA archive after an explicit deployment approval and backup. Confirm that trips
+with no qualified capacity or temperature are not silently backfilled; check
+one vehicle with partial local data, one older archive, and a vehicle with a
+valid fitted model. Check narrow screens, keyboard selection and light/dark
+appearance. Verify the existing single-session curve, AC and hybrid views, and
+that history counts and raw observations are not changed by calibration. No
+private trip records or telemetry should be uploaded to the public repository.

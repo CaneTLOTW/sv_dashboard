@@ -81,6 +81,7 @@ jobs:
           node --check custom_components/sv_dashboard/static/monthly-statistics-card.js
           node --check custom_components/sv_dashboard/static/range-calculator-card.js
           node --check custom_components/sv_dashboard/static/range-calculator-core.js
+          node --check custom_components/sv_dashboard/static/i18n-range-charge.js
           node --check custom_components/sv_dashboard/static/departure-planning-card.js
 
       - name: Install template test dependency

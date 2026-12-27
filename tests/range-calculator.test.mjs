@@ -33,3 +33,11 @@ test("v2 matches the nine specified temperature/speed reference calculations",()
   assert.equal(calculateRange(newScenario,{...u,temp:15,speed:80}).running,18);
   assert.ok(calculateRange(newScenario,{...u,temp:15,speed:100}).running>18);
 });
+
+
+test("range and comparison are connected through the existing vehicle strategy", async () => {
+  const fs = await import("node:fs");
+  const strategy = fs.readFileSync("custom_components/sv_dashboard/static/sv_dashboard.js", "utf8");
+  assert.match(strategy, /range_entity: entity\("autonomy"\)/);
+  assert.match(strategy, /compare_dc: !supportsDualEnergy/);
+});
