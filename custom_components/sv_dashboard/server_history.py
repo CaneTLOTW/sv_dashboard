@@ -12,6 +12,7 @@ import asyncio
 from datetime import datetime, timedelta
 import logging
 import math
+import sqlite3
 from typing import Any
 
 from homeassistant.components.recorder import get_instance
@@ -50,6 +51,7 @@ from .trip_speed import resolve_trip_speed
 from .trip_field_resolution import local_range_trip_rows, resolve_canonical_trip_fields
 from .entity_identity import vehicle_vin
 from .history_archive import empty_trip_archive, merge_trip_versions, archive_rows
+from .evidence_archive import read_trip_recoveries
 from .history_reconcile import (
     AUTO_RECONCILE_DELAYS_SECONDS,
     completion_key,
@@ -694,6 +696,7 @@ class ServerHistoryManager:
         self._store = Store(hass, _STORE_VERSION, f"{DOMAIN}_{slug}_server_history")
         self._trip_archive_store = Store(hass, 1, f"{DOMAIN}_{slug}_trip_archive")
         self._trip_archive = None
+        self._operator_trip_recoveries: list[dict[str, Any]] = []
         self._curve_store = Store(hass, _CURVE_STORE_VERSION, f"{DOMAIN}_{slug}_charge_curves")
         self._curve_data: dict[str, Any] = self._empty_curve_data()
         self.data: dict[str, Any] = self._empty_data()
@@ -1156,7 +1159,17 @@ class ServerHistoryManager:
                 add_observed(normalized, prefer_new=True)
         windows = reconstruct_charge_windows(all_trips)
         canonical_charges = merge_charges(windows, list(observed_by_id.values()))
-        recovered = recover_local_odometer_gaps(all_trips, local_trips)
+        # Preserve the selected original observations even after the bounded
+        # metrics working set rolls over. They are gap candidates only, not
+        # extra server rows or unrestricted energy backfill. Live valid rows
+        # take precedence for the same ID; the existing gap resolver rejects
+        # ambiguous candidates and overlaps with real server journeys.
+        local_ids = {row.get("id") for row in local_trips}
+        recovery_inputs = local_trips + [
+            row for row in getattr(self, "_operator_trip_recoveries", [])
+            if row["id"] not in local_ids
+        ]
+        recovered = recover_local_odometer_gaps(all_trips, recovery_inputs)
         self.data["canonical_trips"] = all_trips
         self.data["canonical_charges"] = canonical_charges
         self.data["recovered_local_trips"] = recovered
@@ -1283,10 +1296,31 @@ class ServerHistoryManager:
         ):
             self._schedule_reacquisition()
 
+    async def _async_load_operator_trip_recoveries(self) -> bool:
+        """Restore explicitly selected local evidence before canonical rebuilds."""
+        evidence = getattr(self.metrics, "evidence_archive", None)
+        if evidence is None:
+            self.data["operator_trip_recovery_status"] = "not_available"
+            return False
+        try:
+            rows = await self.hass.async_add_executor_job(read_trip_recoveries, evidence.path)
+        except (OSError, ValueError, sqlite3.Error):
+            # Keep the last successfully read in-memory evidence on transient
+            # failure; never clear the immutable journal or claim a fresh read.
+            self.data["operator_trip_recovery_status"] = "read_failed"
+            _LOGGER.warning("Could not read operator trip recovery evidence")
+            return False
+        self._operator_trip_recoveries = rows
+        self.data["operator_trip_recovery_status"] = "ok"
+        self.data["operator_trip_recovery_count"] = len(rows)
+        return True
+
     async def _async_initialize_once(self, _force_full: bool = False) -> None:
         stored = await self._store.async_load()
         if isinstance(stored, dict):
             self._migrate_data(stored)
+        prior_operator_count = self.data.get("operator_trip_recovery_count", 0)
+        recovery_loaded = await self._async_load_operator_trip_recoveries()
         # A stored timestamp/row set is archival until this process proves a
         # current callable capability and completes a successful sync.
         self.data["server_history_ready"] = False
@@ -1302,7 +1336,12 @@ class ServerHistoryManager:
             await self._trip_archive_store.async_save(merged)
         self._trip_archive = merged
         restored = sorted(archive_rows(merged), key=_trip_sort_key)
-        if restored != current:
+        # Re-evaluate selected local evidence even if the raw server archive
+        # did not change. This also covers a restart while upstream is offline.
+        if restored != current or (
+            recovery_loaded and restored
+            and (self._operator_trip_recoveries or prior_operator_count)
+        ):
             self.data["server_trips_raw"] = restored
             self._rebuild_canonical()
         if self.data.get("legacy_live_snapshot") is None and self.metrics:
@@ -1755,6 +1794,11 @@ class ServerHistoryManager:
             return None
 
     async def _async_save_statistics(self, dataset, trips, archive, charges=None):
+        # A failed selected-evidence read is not authoritative invalidation of
+        # the previous committed server cohort. Wait for a successful read.
+        if dataset == "server" and self.data.get("operator_trip_recovery_status") == "read_failed":
+            self._statistics_archive_status(status="recovery_read_failed")
+            return
         evidence = self._statistics_evidence()
         if evidence is None:
             return
