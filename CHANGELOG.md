@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.3-beta.35 — Preserve operator-selected trip recovery
+
+- Restore the existing `operator_local_trip_recovery` SQLite read path from the deployed beta.26 recovery commit, with digest/identity checks and ambiguous revisions excluded.
+- Rebuild uniquely corroborated odometer gaps after loading retained recovery evidence, including when the raw archive has not changed and upstream is unavailable. Deduplicate live and selected local evidence; when the actual server trip arrives it replaces the derived gap.
+- Include recovered trips once in the canonical statistics and range cohort; retain the prior committed server cohort on recovery read failure. Expose read status and aggregate selected-record count. No migration or destructive rewrite of originals.
+- Preserve the existing offline recovery utility and add end-to-end startup, archive, statistics, idempotency and read-only tests. No new vehicle requests or frontend changes beyond the resource version.
+
 ## 0.7.3-beta.34 — Local statistics evidence and archive recovery
 
 - Reuse the per-vehicle SQLite evidence archive for compact, versioned trip calculation inputs, exact-interval temperature associations and observed charging boundaries. Raw trip and charge-curve Stores remain authoritative and unchanged.
