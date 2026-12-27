@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.3-beta.34 — Local statistics evidence and archive recovery
+
+- Reuse the per-vehicle SQLite evidence archive for compact, versioned trip calculation inputs, exact-interval temperature associations and observed charging boundaries. Raw trip and charge-curve Stores remain authoritative and unchanged.
+- Read retained HA temperature and historically time-qualified capacity observations after Recorder retention expires. Recover unambiguous rolled-off local trip evidence without inventing timestamps, energy, or temperatures.
+- Restore an explicitly archive-labelled statistics cohort when no canonical server archive is available, without claiming server readiness or inserting derived rows into raw history. An empty upstream response does not delete the committed cohort; authoritative local invalidation supersedes its pointer, not immutable evidence.
+- Include facts and atomic snapshot pointers in the existing SQLite online backup. No additional DB file, API request, vehicle wake-up or new dashboard view.
+
 ## 0.7.3-beta.33 — Evidence-based range and DC charging comparison
 
 - Use qualified historical battery capacity and server SOC boundaries to estimate missing trip energy, after local evidence and without modifying raw records. Monthly energy coverage and estimated-energy share can increase; measured-only statistics retain their previous semantics.

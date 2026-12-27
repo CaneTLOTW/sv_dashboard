@@ -28,8 +28,15 @@ test("monthly chart belongs to BEV statistics and retains the rolling consumptio
   const monthly=strategy.indexOf('type: "custom:sv-dashboard-monthly-statistics-card"');
   assert.ok(rolling>=0 && monthly>rolling);
   assert.match(strategy,/supportsElectric && !supportsDualEnergy && serverTripEntity \? \{ type: "custom:sv-dashboard-monthly-statistics-card"/);
-  assert.match(frontend,/import\("\.\/monthly-statistics-card\.js\?v=0\.7\.3-beta\.29"\)/);
+  assert.match(frontend,/import\("\.\/monthly-statistics-card\.js\?v=0\.7\.3-beta\.34"\)/);
   assert.match(card,/server_history_ready/);
   assert.match(card,/monthlyTemperatureCoverage/);
   assert.match(card,/frontera-forum\.de/);
+});
+
+
+test("retained monthly statistics are explicitly identified without claiming server readiness", () => {
+  const card=fs.readFileSync("custom_components/sv_dashboard/static/monthly-statistics-card.js","utf8");
+  assert.match(card,/monthly_statistics_source === "server_archive"/);
+  assert.match(card,/rangeChargeText\(this\._hass\)\.archive/);
 });

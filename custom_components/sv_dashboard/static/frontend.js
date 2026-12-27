@@ -1,6 +1,6 @@
 /* Single Home Assistant Lovelace entry point for the complete SV package. */
 // Fallback for sessions where the early frontend module was not loaded yet.
-import "./hero-bootstrap.js?v=0.7.3-beta.33";
+import "./hero-bootstrap.js?v=0.7.3-beta.34";
 const REQUIRED_ELEMENTS = [
   ["bubble-card", "Bubble Card"],
   ["button-card", "Button Card"],
@@ -93,7 +93,7 @@ installTransparentMapMarkerCompatibility();
  */
 const packageModules = Promise.allSettled([
   import("./trip-history-card.js?v=0.7.3-beta.29"),
-  import("./monthly-statistics-card.js?v=0.7.3-beta.29"),
+  import("./monthly-statistics-card.js?v=0.7.3-beta.34"),
   import("./range-calculator-card.js?v=0.7.3-beta.33"),
   import("./departure-planning-card.js?v=0.7.3-beta.29"),
   import("./charge-history-card.js?v=0.7.3-beta.33"),

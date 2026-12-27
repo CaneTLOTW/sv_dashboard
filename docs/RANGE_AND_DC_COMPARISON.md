@@ -66,3 +66,41 @@ valid fitted model. Check narrow screens, keyboard selection and light/dark
 appearance. Verify the existing single-session curve, AC and hybrid views, and
 that history counts and raw observations are not changed by calibration. No
 private trip records or telemetry should be uploaded to the public repository.
+
+
+## Local statistics persistence (beta.34)
+
+The per-entry `sv_dashboard_<slug>_evidence_archive.sqlite3` remains the only
+SQLite file. Its existing immutable evidence table receives compact
+`statistics_trip` and `statistics_charge` facts. A schema-1 cohort pointer in
+the metadata table references the exact SHA256 revisions and is updated in the
+same transaction as the facts. Repeated rebuilds deduplicate unchanged
+inputs; revised facts retain their previous revisions. Raw server trip and
+charge curve Stores remain authoritative and are not rewritten from facts.
+Facts contain only private hashed identities, UTC boundaries, distance,
+energy/provenance, SOC, capacity and qualified temperature association;
+charge facts are only the observed boundaries needed for calibration. No
+GPS, VIN, authentication, settings or raw API payload are copied.
+
+Both normal and fallback calculation read already-recorded HA temperatures
+and historical capacity from the existing mapped entity's journal over the
+relevant time bounds, with unit, digest and timestamp checks. A same-time
+conflict is unknown. The existing 14-day prior-capacity and 15-minute
+temperature coverage rules remain; current temperature/capacity is never
+backdated. The existing recorder read remains a complementary source.
+
+The canonical server archive wins. If no canonical/raw rows are present,
+the latest committed compact server cohort can supply explicitly archive-
+labelled monthly statistics and range calculations; it cannot assert live
+server readiness or restore raw trip details. A known-invalid authoritative
+cohort supersedes the pointer rather than resurrecting an earlier model.
+Local-only scenarios remain separate, qualifying retained unambiguous
+journal rows and current local rows without counting overlapping trips
+twice. Ambiguous old revisions are omitted, not guessed. Local-only data
+does not qualify a fitted model. The same SQLite online backup captures
+facts and pointer, and the immutable evidence preservation receipt covers
+all new facts. The prior Store files and existing backup/rollback obligations
+remain unchanged. The archive is per vehicle; missing or failed optional
+journal reads/writes must not block existing server history. Runtime checks
+must establish actual archive counts, digest integrity and new-statistics
+readback, not merely a successful frontend load.

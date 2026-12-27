@@ -791,7 +791,57 @@ def test_local_only_range_scenario_requires_qualified_boundary_evidence():
     assert local_range_trip_rows([local, {**local, "id": "duplicate"}]) == []
 
 
+def test_sqlite_statistics_fallback_preserves_history_readiness_and_raw_rows():
+    import asyncio
+    import tempfile
+    from sv_dashboard.statistics_archive import write_statistics_snapshot, read_statistics_snapshot
+    from sv_dashboard.monthly_statistics import interval_key, trip_interval
+
+    async def executor(function, *args):
+        return function(*args)
+
+    async def flush():
+        return True
+
+    trip = {"id": "synthetic", "valid_for_statistics": True,
+            "start_time": "2025-01-01T10:00:00Z", "end_time": "2025-01-01T10:20:00Z",
+            "distance_km": 20, "energy_kwh": 3, "energy_estimated": False}
+    temperatures = {interval_key(trip_interval(trip)): {"seconds": 1200, "degree_seconds": 12000}}
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "evidence.sqlite3"
+        write_statistics_snapshot(path, "server", [trip], temperatures)
+        manager = object.__new__(MODULE.ServerHistoryManager)
+        manager.entity_mapping = {"battery": "sensor.fixture"}
+        manager.metrics = types.SimpleNamespace(data={"trips": []},
+            capabilities={"electric_energy": True, "fuel": False},
+            evidence_archive=types.SimpleNamespace(started=True, path=path, async_flush=flush))
+        manager.hass = types.SimpleNamespace(async_add_executor_job=executor,
+            config=types.SimpleNamespace(time_zone="UTC"))
+        manager.data = {"server_history_ready": False, "server_trips_raw": [],
+                        "trips": [], "canonical_charges": []}
+        asyncio.run(manager._async_range_fallback())
+        assert manager.data["range_calibration"]["statistics_storage"] == "sqlite_snapshot"
+        assert manager.data["range_calibration"]["reference_rate"] == 15
+        assert manager.data["monthly_statistics_source"] == "server_archive"
+        assert manager.data["monthly_consumption"][0]["ambient_temperature_c"] == 10
+        assert manager.data["server_history_ready"] is False
+        assert manager.data["trips"] == [] and manager.data["server_trips_raw"] == []
+        # A successful but empty server response is not a deletion.
+        asyncio.run(manager._async_monthly_statistics())
+        assert manager.data["range_calibration"]["statistics_storage"] == "sqlite_snapshot"
+        assert len(read_statistics_snapshot(path, "server")[0]) == 1
+        # Known local raw history which is now wholly invalid must not revive
+        # the previous compact cohort.
+        manager.data["server_trips_raw"] = [{"id": "invalid", "startedAt": "2025-01-01T10:00:00Z"}]
+        asyncio.run(manager._async_range_fallback())
+        assert manager.data["range_calibration"]["mode"] == "unavailable"
+        assert read_statistics_snapshot(path, "server") == ([], {}, [])
+        assert manager.data["server_history_ready"] is False
+        assert manager.data["server_trips_raw"][0]["id"] == "invalid"
+
+
 if __name__ == "__main__":
+    test_sqlite_statistics_fallback_preserves_history_readiness_and_raw_rows()
     test_local_only_range_scenario_requires_qualified_boundary_evidence()
     test_missing_server_energy_uses_historic_capacity_without_conflict()
     run()

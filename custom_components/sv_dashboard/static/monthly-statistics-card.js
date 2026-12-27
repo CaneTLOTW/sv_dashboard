@@ -1,5 +1,6 @@
 import { LitElement, html, css, nothing } from "./vendor-lit.js?v=0.6.0-beta.7";
 import { localeFor, textFor } from "./i18n.js?v=0.7.3-beta.29";
+import { rangeChargeText } from "./i18n-range-charge.js?v=0.7.3-beta.33";
 import { finite, monthSeries, chartGeometry } from "./monthly-statistics-core.js?v=0.7.3-beta.29";
 
 const TAG = "sv-dashboard-monthly-statistics-card";
@@ -64,14 +65,15 @@ class SvDashboardMonthlyStatisticsCard extends LitElement {
     const state = this._hass.states[this._config.entity];
     const parts = new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",timeZone:this._hass.config?.time_zone||"UTC"}).formatToParts(new Date());
     const currentMonth = parts.find(p=>p.type==="year").value+"-"+parts.find(p=>p.type==="month").value;
-    const rows = monthSeries(state?.attributes?.server_history_ready ? state.attributes.monthly_consumption : [], currentMonth);
+    const archived = state?.attributes?.monthly_statistics_source === "server_archive";
+    const rows = monthSeries(state?.attributes?.server_history_ready || archived ? state.attributes.monthly_consumption : [], currentMonth);
     const {energyMax,energyStep,tempMin,tempStep,line,points} = chartGeometry(rows);
     const columnStyle = "grid-template-columns:repeat("+rows.length+",minmax(0,1fr))";
     const formatMonth = row => this._month(row.month);
     return html`
       <ha-card header="${text.monthlyConsumptionTitle}">
         <div class="content">
-          <div class="legend"><span><i class="swatch"></i>kWh/100 km</span><span><i class="temp-swatch"></i>${text.monthlyAmbient} · °C</span></div>
+          <div class="legend"><span><i class="swatch"></i>kWh/100 km</span><span><i class="temp-swatch"></i>${text.monthlyAmbient} · °C</span>${archived ? html`<span>${rangeChargeText(this._hass).archive}</span>` : nothing}</div>
           ${rows.length ? html`
             <div class="scroll">
               <div class="chart ${rows.length>6?"compact":""}" style="min-width:275px">
